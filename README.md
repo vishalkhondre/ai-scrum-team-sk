@@ -37,7 +37,7 @@ You need Python 3.11 or later and Docker.
    ```bash
    git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git
    cd ai-scrum-team-sk
-   pip install --require-hashes -r requirements-maf.txt
+   pip install --require-hashes -r requirements.txt
    docker build -t scrum-team-sandbox sandbox
    ```
 
@@ -99,22 +99,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces.
 | `sandbox/` | Docker image the generated tests run in |
 | `examples/` | Example requirements and one complete run |
 | `tests/` | Tests for this project. Run them with `python -m pytest tests` |
-| `requirements-maf.txt` | Locked dependencies for `scrum_team/` |
-| `agents/`, `manager/`, `runtime/` | The Semantic Kernel version, described below |
-| `requirements.txt` | Dependencies for the Semantic Kernel version |
-
-## 📜 Semantic Kernel Version
-
-The project started in 2025 as a demo of [Semantic Kernel](https://github.com/microsoft/semantic-kernel) group chat orchestration, and that code is still here. Four agents (Product Owner, Business Analyst, Solution Architect and QA) take turns writing documents: requirements, user stories, solution design and test cases. It does not write or run code.
-
-Install it in its own virtual environment, set the first three values in `.env`, then run:
-
-```bash
-pip install -r requirements.txt httpx
-python -m runtime.run_scrum_team
-```
-
-The requirement is set in `runtime/run_scrum_team.py`, and the result is saved to `scrum_output.md`.
+| `requirements.txt` | Locked dependencies, generated from `requirements.in` |
 
 ## License
 
