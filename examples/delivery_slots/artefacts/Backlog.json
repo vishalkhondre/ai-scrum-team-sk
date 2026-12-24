@@ -1,0 +1,232 @@
+{
+  "stories": [
+    {
+      "id": "US-1",
+      "story": "As a customer, I want to list today's delivery slots with their remaining capacity, so that I can choose a slot that has space. A slot is identified by its times, for example \"10:00-12:00\". All times are server time in the business time zone.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-1",
+          "given": "The server time is 09:00 and there are no bookings for today",
+          "when": "The caller lists today's slots",
+          "then": "The request succeeds with status 200 and returns exactly five slots in this order: 10:00-12:00, 12:00-14:00, 14:00-16:00, 16:00-18:00, 18:00-20:00, each with a remaining capacity of 3"
+        },
+        {
+          "id": "AC-2",
+          "given": "The server time is 09:00, slot 14:00-16:00 has 2 active bookings, slot 16:00-18:00 has 3 active bookings and the other slots have none",
+          "when": "The caller lists today's slots",
+          "then": "All five slots are returned with remaining capacities 3, 3, 1, 0, 3 in start-time order; the full slot is still listed"
+        },
+        {
+          "id": "AC-3",
+          "given": "Slot 18:00-20:00 had 3 active bookings yesterday and there are no bookings for today",
+          "when": "The caller lists today's slots at 09:00",
+          "then": "Slot 18:00-20:00 has a remaining capacity of 3"
+        },
+        {
+          "id": "AC-4",
+          "given": "The server time is 14:00:00 and there are no bookings for today",
+          "when": "The caller lists today's slots",
+          "then": "The request succeeds with status 200 and returns all five slots, each with a remaining capacity of 3; the booking cut-off does not block listing"
+        }
+      ]
+    },
+    {
+      "id": "US-2",
+      "story": "As a customer, I want to book one of today's slots for my order, so that I know when it will be delivered.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-5",
+          "given": "The server time is 09:00, slot 16:00-18:00 has no bookings and order ORD-1001 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1001",
+          "then": "The request succeeds with status 201 and returns a non-empty booking identifier, order identifier ORD-1001 and slot 16:00-18:00"
+        },
+        {
+          "id": "AC-6",
+          "given": "The booking in AC-5 has been made",
+          "when": "The caller lists today's slots",
+          "then": "Slot 16:00-18:00 has a remaining capacity of 2 and every other slot has a remaining capacity of 3"
+        },
+        {
+          "id": "AC-7",
+          "given": "The server time is 09:00 and orders ORD-1001 and ORD-1002 have no active booking",
+          "when": "The caller books slot 16:00-18:00 for ORD-1001 and then for ORD-1002",
+          "then": "Both requests succeed with status 201 and the two booking identifiers are different"
+        }
+      ]
+    },
+    {
+      "id": "US-3",
+      "story": "As a customer, I want a clear error when my booking request names an unknown slot or has a bad order identifier, so that I can correct it. A well-formed order identifier is 1 to 64 characters, using only letters, digits and hyphens; this format is an assumption to confirm with the owner of the order system.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-8",
+          "given": "The server time is 09:00 and order ORD-1001 has no active booking",
+          "when": "The caller books slot 11:00-13:00 for order ORD-1001",
+          "then": "The request is rejected with status 404, error code SLOT_NOT_FOUND and a non-empty message, and no booking is created"
+        },
+        {
+          "id": "AC-9",
+          "given": "The server time is 09:00",
+          "when": "The caller books slot 16:00-18:00 with, in separate requests, no order identifier, a null order identifier, an empty string, and a string of three spaces",
+          "then": "Each request is rejected with status 422, error code INVALID_ORDER_ID and a non-empty message, and slot 16:00-18:00 still has a remaining capacity of 3"
+        },
+        {
+          "id": "AC-10",
+          "given": "The server time is 09:00",
+          "when": "The caller books slot 16:00-18:00 with, in separate requests, order identifier \"ORD 1001\", order identifier \"ORD_1001!\", and an identifier made of 65 letter A characters",
+          "then": "Each request is rejected with status 422, error code INVALID_ORDER_ID and a non-empty message, and slot 16:00-18:00 still has a remaining capacity of 3"
+        },
+        {
+          "id": "AC-11",
+          "given": "The server time is 09:00 and there are no bookings for today",
+          "when": "The caller books slot 16:00-18:00 for order identifier \"A\", and then for an identifier made of 64 letter A characters",
+          "then": "Both requests succeed with status 201 and return the order identifier exactly as sent"
+        }
+      ]
+    },
+    {
+      "id": "US-4",
+      "story": "As the delivery business, I want booking to close at 14:00 and started slots to be unavailable, so that we only accept deliveries we can still make.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-12",
+          "given": "The server time is 13:59:59, slot 16:00-18:00 has space and order ORD-1001 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1001",
+          "then": "The request succeeds with status 201"
+        },
+        {
+          "id": "AC-13",
+          "given": "The server time is 14:00:00, slot 16:00-18:00 has space and order ORD-1001 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1001",
+          "then": "The request is rejected with status 409, error code BOOKING_WINDOW_CLOSED and a message stating that same-day booking closes at 14:00, and no booking is created"
+        },
+        {
+          "id": "AC-14",
+          "given": "The server time is 14:00:00 and order ORD-1001 has no active booking",
+          "when": "The caller books slot 12:00-14:00, which has already started, for order ORD-1001",
+          "then": "The request is rejected with status 409 and error code BOOKING_WINDOW_CLOSED, not SLOT_ALREADY_STARTED"
+        },
+        {
+          "id": "AC-15",
+          "given": "The server time is 09:59:59, slot 10:00-12:00 has space and order ORD-1001 has no active booking",
+          "when": "The caller books slot 10:00-12:00 for order ORD-1001",
+          "then": "The request succeeds with status 201"
+        },
+        {
+          "id": "AC-16",
+          "given": "The server time is 10:00:00, slot 10:00-12:00 has space and order ORD-1001 has no active booking",
+          "when": "The caller books slot 10:00-12:00 for order ORD-1001",
+          "then": "The request is rejected with status 409, error code SLOT_ALREADY_STARTED and a non-empty message, and no booking is created"
+        }
+      ]
+    },
+    {
+      "id": "US-5",
+      "story": "As the delivery business, I want each slot limited to 3 active bookings a day, so that slots are never overfilled.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-17",
+          "given": "The server time is 09:00, slot 16:00-18:00 has 2 active bookings and order ORD-1003 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1003",
+          "then": "The request succeeds with status 201 and the slot's remaining capacity becomes 0"
+        },
+        {
+          "id": "AC-18",
+          "given": "The server time is 09:00, slot 16:00-18:00 has 3 active bookings and order ORD-1004 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1004",
+          "then": "The request is rejected with status 409, error code SLOT_FULL and a non-empty message, and the slot still has 3 active bookings"
+        },
+        {
+          "id": "AC-19",
+          "given": "The server time is 09:00, slot 16:00-18:00 has 3 active bookings, slot 18:00-20:00 has none and order ORD-1004 has no active booking",
+          "when": "The caller books slot 18:00-20:00 for order ORD-1004",
+          "then": "The request succeeds with status 201"
+        },
+        {
+          "id": "AC-20",
+          "given": "The server time is 09:00 and slot 16:00-18:00 has no bookings",
+          "when": "10 booking requests for slot 16:00-18:00, each for a different order with no active booking, are sent at the same time",
+          "then": "Exactly 3 requests succeed with status 201, exactly 7 are rejected with status 409 and error code SLOT_FULL, and the slot's remaining capacity is 0"
+        }
+      ]
+    },
+    {
+      "id": "US-6",
+      "story": "As a customer, I want an order to have only one active booking at a time, so that it is not booked twice.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-21",
+          "given": "The server time is 09:00 and order ORD-1001 has an active booking in slot 16:00-18:00, which still has space",
+          "when": "The caller books slot 16:00-18:00 again for order ORD-1001",
+          "then": "The request is rejected with status 409, error code DUPLICATE_BOOKING and a non-empty message, and the slot's remaining capacity does not change"
+        },
+        {
+          "id": "AC-22",
+          "given": "The server time is 09:00, order ORD-1001 has an active booking in slot 16:00-18:00 and slot 18:00-20:00 has no bookings",
+          "when": "The caller books slot 18:00-20:00 for order ORD-1001",
+          "then": "The request is rejected with status 409 and error code DUPLICATE_BOOKING, and slot 18:00-20:00 still has a remaining capacity of 3"
+        },
+        {
+          "id": "AC-23",
+          "given": "The server time is 09:00, order ORD-1001 has an active booking in slot 16:00-18:00 and slot 18:00-20:00 has 3 active bookings for other orders",
+          "when": "The caller books slot 18:00-20:00 for order ORD-1001",
+          "then": "The request is rejected with status 409 and error code DUPLICATE_BOOKING, not SLOT_FULL"
+        },
+        {
+          "id": "AC-24",
+          "given": "The server time is 09:00, there are no bookings for today and order ORD-1001 has no active booking",
+          "when": "5 booking requests for order ORD-1001, one for each of the five slots, are sent at the same time",
+          "then": "Exactly 1 request succeeds with status 201, exactly 4 are rejected with status 409 and error code DUPLICATE_BOOKING, and the remaining capacities of the five slots add up to 14"
+        }
+      ]
+    },
+    {
+      "id": "US-7",
+      "story": "As a customer, I want to cancel my booking before its slot starts, so that its place is freed and I can book again while booking is open.",
+      "acceptance_criteria": [
+        {
+          "id": "AC-25",
+          "given": "The server time is 09:00 and slot 16:00-18:00 has 3 active bookings, one of them for order ORD-1001",
+          "when": "The caller cancels the booking for ORD-1001 by its booking identifier",
+          "then": "The request succeeds with status 200, returns the same booking identifier with status \"cancelled\", and the slot's remaining capacity becomes 1"
+        },
+        {
+          "id": "AC-26",
+          "given": "The cancellation in AC-25 has been made, the server time is still 09:00 and order ORD-1004 has no active booking",
+          "when": "The caller books slot 16:00-18:00 for order ORD-1004",
+          "then": "The request succeeds with status 201 and the slot's remaining capacity becomes 0"
+        },
+        {
+          "id": "AC-27",
+          "given": "The server time is 09:00, the only booking for order ORD-1001 has been cancelled and slot 18:00-20:00 has space",
+          "when": "The caller books slot 18:00-20:00 for order ORD-1001",
+          "then": "The request succeeds with status 201 and returns a booking identifier different from the cancelled one"
+        },
+        {
+          "id": "AC-28",
+          "given": "The server time is 09:00, slot 16:00-18:00 had 3 active bookings and one of them has already been cancelled, so its remaining capacity is 1",
+          "when": "The caller cancels the same booking again",
+          "then": "The request succeeds with status 200, returns the booking with status \"cancelled\", and the slot's remaining capacity is still 1"
+        },
+        {
+          "id": "AC-29",
+          "given": "No booking exists with identifier 00000000-0000-0000-0000-000000000000",
+          "when": "The caller cancels booking 00000000-0000-0000-0000-000000000000",
+          "then": "The request is rejected with status 404, error code BOOKING_NOT_FOUND and a non-empty message, and no slot's remaining capacity changes"
+        },
+        {
+          "id": "AC-30",
+          "given": "The server time is 15:59:59 and order ORD-1001 has the only active booking in slot 16:00-18:00",
+          "when": "The caller cancels that booking",
+          "then": "The request succeeds with status 200 and the slot's remaining capacity becomes 3, although the 14:00 booking cut-off has passed"
+        },
+        {
+          "id": "AC-31",
+          "given": "The server time is 16:00:00 and order ORD-1001 has the only active booking in slot 16:00-18:00",
+          "when": "The caller cancels that booking",
+          "then": "The request is rejected with status 409, error code CANCELLATION_CLOSED and a non-empty message, and the slot's remaining capacity is still 2"
+        }
+      ]
+    }
+  ]
+}
