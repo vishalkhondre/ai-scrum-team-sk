@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-course="ai-scrum-team-sk" data-theme="light"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Put a person in charge of scope · Build an AI Scrum Team, Test-First</title><meta name="description" content="Pause, revise and resume a scope decision.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/course.css">
+</head><body class="topic"><a class="skip" href="#content">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" width="20" height="20" alt="">AI Scrum Team</a>
+<nav class="tabs" aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#chapters">Chapters</a><a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14">Project code</a></nav></div></header>
+<main id="content" class="topic-main"><div class="wrap topic-grid has-side">
+<nav class="sidenav" aria-label="Chapters"><div class="sidenav-inner"><div class="side-title">Course chapters</div><ol class="side-chapters"><li><span class="n">01</span> <a href="01-stop-before-anyone-writes-code.html" data-chapter="01-stop-before-anyone-writes-code">Stop before anyone writes code</a></li><li><span class="n">02</span> <a href="02-give-two-roles-a-shared-contract.html" data-chapter="02-give-two-roles-a-shared-contract">Give two roles a shared contract</a></li><li><span class="n">03</span> <a href="03-put-a-person-in-charge-of-scope.html" data-chapter="03-put-a-person-in-charge-of-scope" aria-current="page">Put a person in charge of scope</a></li><li><span class="n">04</span> <span class="planned">Write the tests before the feature · Planned</span></li><li><span class="n">05</span> <span class="planned">Let a failing test send the work back · Planned</span></li><li><span class="n">06</span> <span class="planned">Decide whether to release · Planned</span></li></ol></div></nav>
+<article class="prose" data-chapter="03-put-a-person-in-charge-of-scope"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">AI Scrum Team</a></nav>
+<div class="chapter-meta"><span>Chapter 3 of 6</span><span>about 30 minutes (estimate)</span></div>
+<h1>Put a person in charge of scope</h1><p>A shopper enters FRESH5 on a basket of exactly 30.00. The backlog says to take 5.00 off. But the brief still asks, “Do codes expire?” If an expired FRESH5 should be rejected, the team is missing an example. Who gets to decide whether it can start building?</p>
+<p>In this chapter you’ll answer that question twice. First you’ll send a real run back to planning with a note. Then you’ll write a test that approves a separate run and catches the moment the architect is asked to work. Both use the project’s scripted roles and run without a model key or Docker.</p>
+<h2 id="open-your-practice-checkout">Open your practice checkout</h2>
+<p><strong>Continuing from chapter 1 or 2?</strong> Open your practice repository in Bash and run <code>source .venv/bin/activate</code>. Start from the directory containing <code>scrum_team/</code> and <code>examples/</code>. Leave the old run and your chapter 2 files where they are. You’ll give this exercise its own output folder.</p>
+<p><strong>Starting here?</strong> Use Git, Bash and Python 3.12. On Windows use WSL. From a parent directory with room for a new checkout, run:</p>
+<pre><code class="language-sh">git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git scrum-scope-decisions &amp;&amp;
+cd scrum-scope-decisions &amp;&amp;
+git checkout --detach 68e23045a24904dd4e96a7d11312eb9561120c14 &amp;&amp;
+python3.12 -m venv .venv &amp;&amp;
+source .venv/bin/activate &amp;&amp;
+python -m pip install --require-hashes -r requirements.txt
+</code></pre>
+<p>Setup downloads the project and its dependencies. Keep the same Bash session for the commands below so it remembers your run ID.</p>
+<h2 id="find-the-decision-waiting-on-disk">Find the decision waiting on disk</h2>
+<pre><code class="language-sh">lab=$(mktemp -d scope-practice.XXXXXX) &amp;&amp;
+python -m scrum_team --output &quot;$lab&quot; run examples/promo_code_requirement.txt --demo
+</code></pre>
+<p>Find <strong>Your decision: scope</strong>. Read AC-2, AC-3 and the open question about expiry. The command returns to the shell. The team has saved what it is waiting for.</p>
+<pre><code class="language-sh">runs=(&quot;$lab&quot;/*/run.json)
+run_dir=$(dirname &quot;${runs[0]}&quot;)
+run_id=$(basename &quot;$run_dir&quot;)
+printf 'Practice run: %s\n' &quot;$run_dir&quot;
+python -m scrum_team --output &quot;$lab&quot; continue &quot;$run_id&quot;
+</code></pre>
+<p>The new folder holds just one run. <code>--output</code> names its parent, and <code>continue</code> takes the ID alone. The same scope question appears again. Starting the program a second time reopens the checkpoint. It takes an explicit decision to move past it.</p>
+<h2 id="send-it-back-with-one-concrete-example">Send it back with one concrete example</h2>
+<p><strong>Predict.</strong> If you request a revision, who should see your note first? Should you see an architect before you see the scope question again?</p>
+<pre><code class="language-sh">cp &quot;$run_dir/artefacts/Backlog.json&quot; &quot;$lab/backlog-before.json&quot;
+python -m scrum_team --output &quot;$lab&quot; decide &quot;$run_id&quot; revise -m &quot;Add an example for an expired FRESH5 code.&quot;
+</code></pre>
+<p>The Product Owner and Business Analyst work again. The CLI returns to <strong>Your decision: scope</strong>. Read the saved evidence:</p>
+<pre><code class="language-sh">python - &quot;$run_dir&quot; &lt;&lt;'PY'
+import json
+import sys
+from pathlib import Path
+
+run = Path(sys.argv[1])
+state = json.loads((run / &quot;run.json&quot;).read_text())
+print(&quot;Now:&quot;, state[&quot;status&quot;], &quot;at&quot;, state[&quot;pending&quot;][&quot;gate&quot;])
+for line in (run / &quot;events.jsonl&quot;).read_text().splitlines():
+    event = json.loads(line)
+    if event[&quot;event&quot;] == &quot;agent&quot;:
+        print(&quot;Role:&quot;, event[&quot;role&quot;])
+    elif event[&quot;event&quot;] == &quot;decision&quot;:
+        print(&quot;Decision:&quot;, event[&quot;action&quot;], &quot;-&quot;, event[&quot;comment&quot;])
+PY
+cmp &quot;$lab/backlog-before.json&quot; &quot;$run_dir/artefacts/Backlog.json&quot; &amp;&amp; echo &quot;Backlog unchanged&quot;
+</code></pre>
+<pre><code class="language-text">Now: waiting at scope
+Role: product_owner
+Role: business_analyst
+Decision: revise - Add an example for an expired FRESH5 code.
+Role: product_owner
+Role: business_analyst
+Backlog unchanged
+</code></pre>
+<p>Why did the backlog stay the same? The workflow sent the note and the previous work to both planning roles. Their scripted replies always return the same brief and backlog. The event log proves they worked again. Open <code>Backlog.json</code> and you’ll still find no expired-code criterion. As the person reviewing scope, you have a reason to withhold approval.</p>
+<h2 id="prove-that-approval-reaches-the-architect">Prove that approval reaches the architect</h2>
+<p>Use a separate run so the expiry question in your first run stays open. In the repository root create <strong>test_scope_approval.py</strong> with the following test. Start with <code>continue</code> as shown.</p>
+<pre><code class="language-python">import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scrum_team.__main__ import main
+from scrum_team.workflow import BudgetExceeded
+
+
+class ApprovalTest(unittest.TestCase):
+    def test_approval_reaches_the_architect(self):
+        with tempfile.TemporaryDirectory() as output:
+            cli = [&quot;--output&quot;, output]
+            requirement = &quot;examples/promo_code_requirement.txt&quot;
+            self.assertEqual(main([*cli, &quot;run&quot;, requirement, &quot;--demo&quot;]), 0)
+            run, = Path(output).iterdir()
+
+            with patch(&quot;scrum_team.demo.answer&quot;, side_effect=BudgetExceeded(&quot;End of exercise&quot;)) as reply:
+                result = main([*cli, &quot;continue&quot;, run.name])
+
+            self.assertEqual([call.args[0] for call in reply.call_args_list], [&quot;architect&quot;])
+            self.assertEqual(result, 1)
+            events = [json.loads(line) for line in (run / &quot;events.jsonl&quot;).read_text().splitlines()]
+            decisions = [(e[&quot;gate&quot;], e[&quot;action&quot;]) for e in events if e[&quot;event&quot;] == &quot;decision&quot;]
+            self.assertEqual(decisions, [(&quot;scope&quot;, &quot;approve&quot;)])
+            self.assertFalse((run / &quot;feature&quot;).exists())
+</code></pre>
+<pre><code class="language-sh">python -m unittest -v test_scope_approval
+</code></pre>
+<p>Expect one failure. The test expected the architect to receive a call. The actual list was empty: <code>continue</code> only redisplayed the question. If you get an import or file error instead, check that the environment is active and that you’re in the repository root alongside <code>examples/</code>.</p>
+<p>Replace the line <code>result = main([*cli, "continue", run.name])</code> with this line, keeping the same indentation:</p>
+<pre><code class="language-python">                result = main([*cli, &quot;decide&quot;, run.name, &quot;approve&quot;])
+</code></pre>
+<p>Run <code>python -m unittest -v test_scope_approval</code> again. Look for <code>architect ...</code>, <code>BudgetExceeded: End of exercise</code>, and finally <strong>OK</strong>. The budget message is deliberate. The test replaces the next scripted reply with an exception the CLI handles. That lets you see who was called and stop before a design is returned. The CLI returns 1 for that interruption. The test passes because it observed the architect, the saved scope approval, and no generated feature folder.</p>
+<p>An ordinary <code>decide ... approve</code> keeps going beyond the architect. There is no built-in pause there. Only the disposable test run has this stopping point. Its temporary folder disappears when the test ends.</p>
+<h2 id="read-the-three-routes">Read the three routes</h2>
+<p>In the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/workflow.py">scope gate implementation</a>, <code>ScopeGate.decided</code> records the human answer and selects the next step. You can inspect the record in <code>events.jsonl</code>. It includes the gate, action, comment and local user name.</p>
+<table>
+<thead>
+<tr>
+<th>Your answer</th>
+<th>What happens next</th>
+<th>What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Approve</td>
+<td>The architect gets the agreed brief and backlog.</td>
+<td>A scope approval is recorded before the architect is called.</td>
+</tr>
+<tr>
+<td>Revise with a note</td>
+<td>The Product Owner and Business Analyst plan again.</td>
+<td>Both roles run again, then a fresh scope decision waits. Read their work before approving.</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>The run ends at scope.</td>
+<td>The saved status becomes <code>stopped</code>. Opening it again starts no more work.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Try stop.</strong> If you’d like to close the practice run you revised, run the commands below. To leave it waiting at scope, skip this block. Your chapter 1 run is in a different directory.</p>
+<pre><code class="language-sh">python -m scrum_team --output &quot;$lab&quot; decide &quot;$run_id&quot; stop -m &quot;Expiry policy is still open.&quot;
+python -m scrum_team --output &quot;$lab&quot; continue &quot;$run_id&quot;
+</code></pre>
+<p>The first command reports <code>stopped</code> and your reason. It also prints a “Code and tests” path. That is where feature files would go later. Stopping here leaves that directory absent. The second command prints <code>This run already finished: stopped.</code> To try another decision after stopping, start a fresh demo in a new practice folder.</p>
+<p><strong>Check yourself.</strong> Where would you look to decide whether the team had actually added your expired-code example? The decision event tells you what you asked for. The acceptance criteria in the saved backlog tell you what the team proposed to build.</p>
+<h2 id="checkpoint-and-recovery">Checkpoint and recovery</h2>
+<p>Your checkpoint is a passing approval test and a practice event log with the revision note followed by both planning roles. If you lost your shell variables, find the run with <code>ls -d scope-practice.*/*/</code>, choose the folder you created, and set <code>run_dir</code> to its printed path. Then run <code>lab=$(dirname "$run_dir")</code> and <code>run_id=$(basename "$run_dir")</code>. A revision without a message prints <code>Say what to change with -m.</code> and leaves the choice open.</p>
+<p>Compare your test with the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/54bdefd21895843551129e54535e1fa9af1c4ede/course/checkpoints/03">worked chapter 3 checkpoint</a>. To run that copy from your practice repository without replacing your own test, first choose an unused filename for the recovered copy. The example uses <code>test_scope_approval_recovered.py</code>:</p>
+<pre><code class="language-sh">git fetch origin ch-put-a-person-in-charge-of-scope &amp;&amp;
+git show 54bdefd21895843551129e54535e1fa9af1c4ede:course/checkpoints/03/test_scope_approval.py &gt; test_scope_approval_recovered.py &amp;&amp;
+python -m unittest -v test_scope_approval_recovered
+</code></pre>
+<p>Expect one passing test.</p>
+<p><strong>Next.</strong> In chapter 4, you’ll follow the architect and QA and trace each acceptance criterion to a test.</p>
+<p><a href="index.html#map">Back to the course map</a></p>
+<div class="complete"><button class="btn" type="button" id="mark-complete" aria-pressed="false" data-chapter="03-put-a-person-in-charge-of-scope"><span>Mark chapter as complete</span></button></div>
+<nav class="prevnext" aria-label="Chapter navigation"><a class="pn" href="02-give-two-roles-a-shared-contract.html"><span><small>Previous · Chapter 2</small>Give two roles a shared contract</span></a><a class="pn" href="index.html#map">Course map</a></nav></article>
+<aside class="onpage" aria-label="On this page"><div class="onpage-inner"><div class="onpage-title">On this page</div><ul><li><a href="#open-your-practice-checkout">Open your practice checkout</a></li><li><a href="#find-the-decision-waiting-on-disk">Find the decision waiting on disk</a></li><li><a href="#send-it-back-with-one-concrete-example">Send it back with one concrete example</a></li><li><a href="#prove-that-approval-reaches-the-architect">Prove that approval reaches the architect</a></li><li><a href="#read-the-three-routes">Read the three routes</a></li><li><a href="#checkpoint-and-recovery">Checkpoint and recovery</a></li></ul></div></aside>
+</div></main>
+<footer class="footer"><div class="footer-inner"><p class="footer-small"><b>Build an AI Scrum Team, Test-First</b> · Vishal Khondre</p>
+<label>Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></footer>
+<script src="assets/app.js"></script><script src="assets/course.js"></script></body></html>
