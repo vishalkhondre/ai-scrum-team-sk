@@ -1,0 +1,32 @@
+name: Verify the Scrum Team course
+on:
+  push:
+    branches: [course/reading, course/chapter-1]
+    paths: ['course/**', '.github/workflows/course-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - name: Install the chapter dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/scrum-venv"
+          "$RUNNER_TEMP/scrum-venv/bin/python" -m pip install --require-hashes -r requirements.txt
+      - name: Replay the scope decision offline
+        run: |
+          mkdir "$RUNNER_TEMP/scrum-home"
+          sudo unshare --net -- env -i HOME="$RUNNER_TEMP/scrum-home" PATH=/usr/bin:/bin "$RUNNER_TEMP/scrum-venv/bin/python" course/checks/replay_chapter_1.py
+      - name: Render and check the published pages
+        run: |
+          python -m pip install Markdown==3.10 playwright
+          python course/site/build.py "$RUNNER_TEMP/course-site"
+          CHROMIUM="$(command -v google-chrome)" python course/checks/check_reading_site.py "$RUNNER_TEMP/course-site"

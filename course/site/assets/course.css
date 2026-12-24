@@ -1,0 +1,104 @@
+/* Course components on top of the AI SDLC design system v1.1 stylesheet (style.css). */
+.chapter-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chapter-meta span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--body); border: 1px solid var(--border-soft); background: rgba(0,0,0,.02); border-radius: 999px; padding: 3px 10px; }
+.chapter-meta code { font: 500 11.5px var(--mono); background: none; padding: 0; }
+.prose h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; color: var(--ink); margin: 0 0 14px; }
+.prose h2 { margin-top: 44px; }
+.prose code { font: 400 .9em var(--mono); background: rgba(0,0,0,.045); padding: 1px 5px; border-radius: 4px; }
+
+/* code, terminal, diff, tree */
+.codeblock { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin: 16px 0 20px; overflow: hidden; }
+.code-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid var(--line); background: #FAFAFB; }
+.code-title { font: 600 13px var(--mono); color: var(--ink); }
+.code-src { font: 400 10.5px var(--mono); color: var(--muted); text-align: right; }
+.prose .codeblock pre { margin: 0; padding: 14px; border: 0; border-radius: 0; overflow-x: auto; font: 400 13px/1.55 var(--mono); color: #1E2233; }
+.codeblock pre code { background: none; padding: 0; font: inherit; }
+.prose .codeblock.term pre { background: #18181B; color: #E4E4E7; }
+.codeblock.term .cmd { color: #A3B1F7; font-weight: 500; }
+.codeblock .add { color: #065F46; background: #E8F7F1; display: inline-block; min-width: 100%; }
+.codeblock .del { color: #9B1C1C; background: #FDECEC; display: inline-block; min-width: 100%; }
+.codeblock .hunk { color: var(--muted); }
+.codeblock.tree .add { background: none; min-width: 0; font-weight: 500; }
+.prose pre { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px; overflow-x: auto; font: 400 13px/1.55 var(--mono); color: #1E2233; }
+.prose pre code { background: none; padding: 0; }
+
+/* teaching blocks */
+.blk { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--surface); padding: 12px 16px 6px; margin: 18px 0 22px; }
+.prose .blk-title { display: flex; align-items: center; gap: 8px; font: 600 13px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+.blk p, .blk li { font-size: 15px; }
+.blk-predict { border-left-color: #4C66E6; background: var(--accent-tint); }
+.blk-failed { border-left-color: #B57A1E; background: #FDF6E9; } .blk-failed .blk-title { color: #7A4E0E; }
+.blk-checkpoint { border-left-color: #059669; background: #E8F7F1; } .blk-checkpoint .blk-title { color: #065F46; }
+.blk-try { border-left-color: #0E8FB0; background: #E6F5FA; } .blk-try .blk-title { color: #0B4F63; }
+.blk details { border-top: 1px solid var(--line); padding: 8px 0; }
+.blk details:first-of-type { border-top: 0; }
+.blk summary { cursor: pointer; font-weight: 500; color: var(--ink); font-size: 15px; }
+.blk .codeblock { background: var(--surface); }
+
+/* completion, previous and next */
+.complete { margin: 40px 0 18px; }
+#mark-complete { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: 500 14.5px var(--sans); }
+#mark-complete.done { background: #047857; border-color: #047857; color: #fff; }
+.pilot-gap { font-size: 13.5px; color: #7A4E0E; background: #FFFBEB; border: 1px solid #F3DFAE; border-radius: 6px; padding: 8px 12px; }
+.prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 60px; }
+.pn { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; text-decoration: none; color: var(--ink); background: var(--surface); font-weight: 500; font-size: 15px; transition: transform .18s, box-shadow .18s; }
+.pn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(24,24,27,.25); color: var(--ink); }
+.pn small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.pn.next { justify-content: flex-end; text-align: right; }
+
+/* chapter menu */
+.side-chapters { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 1px; }
+.side-chapters a, .side-chapters .planned { display: flex; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 6px; font-size: 13.5px; text-decoration: none; color: var(--body); }
+.side-chapters .planned { color: #62626D; }
+.side-chapters a:hover { background: rgba(0,0,0,.04); color: var(--ink); }
+.side-chapters a[aria-current="page"] { background: var(--accent-tint); color: var(--accent); font-weight: 500; }
+.side-chapters .n { font: 400 10.5px var(--mono); color: var(--muted); }
+.side-chapters a.done::after { content: "✓"; margin-left: auto; color: #059669; font-weight: 600; }
+
+/* course map and text route */
+.coursemap { min-width: 900px; display: block; }
+.coursemap a.chapnode rect { transition: stroke-width .15s; }
+.coursemap a.chapnode:hover rect, .coursemap a.chapnode:focus rect { stroke-width: 2.2; filter: drop-shadow(0 4px 8px rgba(24,24,27,.14)); }
+.coursemap a.chapnode.done .tick { visibility: visible; }
+.route { list-style: none; margin: 10px 0 10px; padding: 0; display: grid; gap: 6px; }
+.route li { display: grid; grid-template-columns: 28px minmax(140px, 220px) 1fr; gap: 8px; align-items: baseline; font-size: 14.5px; }
+.route .n { font: 400 11px var(--mono); color: var(--muted); }
+.route .what { color: var(--muted); font-size: 14px; }
+.route a.done::after { content: " ✓"; color: #059669; font-weight: 600; }
+@media (max-width: 560px) { .route li { grid-template-columns: 28px 1fr; } .route .what { grid-column: 2; } .prevnext { grid-template-columns: 1fr; } }
+table { border-collapse: collapse; margin: 14px 0 20px; font-size: 14.5px; }
+th, td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink); font-weight: 600; }
+.sidenav .side-title { margin-top: 20px; }
+.sidenav .side-title:first-child { margin-top: 0; }
+.sysfig { min-width: 0; }
+@media (max-width: 700px) { .sysfig { min-width: 560px; } }
+
+.prose td, .prose th, .prose summary, .prose p { overflow-wrap: anywhere; }
+.prose table { width: 100%; }
+.prose .blk summary:focus-visible { outline-offset: 1px; }
+.code-title, .code-src, .prose li { overflow-wrap: anywhere; min-width: 0; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0F0F12; --surface: #17171B; --ink: #F4F4F5; --body: #D4D4D8;
+  --muted: #A1A1AA; --line: #2A2A30; --line-strong: #414149;
+  --accent: #8B9CF4; --link: #A3B1F7; --accent-tint: #1C2033; --border-soft: #55555F;
+}
+[data-theme="dark"] .topbar, [data-theme="dark"] .code-head { background: var(--surface); }
+[data-theme="dark"] .prose pre, [data-theme="dark"] .prose .codeblock pre { color: var(--ink); }
+[data-theme="dark"] .diagram-frame, [data-theme="dark"] figure.sys .diagram-frame { background: #FAFAFB; color-scheme: light; }
+[data-theme="dark"] .btn.primary, [data-theme="dark"] .skip, [data-theme="dark"] .backpill { color: var(--ground); background: var(--ink); }
+[data-theme="dark"] .grad { background-image: linear-gradient(92deg,#BDB9FF,#A3B1F7,#72D7BE); }
+[data-theme="dark"] .cat-band h3, [data-theme="dark"] .side-title { color: var(--ink); }
+[data-theme="dark"] .blk-failed { background: #302718; }
+[data-theme="dark"] .blk-failed .blk-title { color: #F0C47A; }
+[data-theme="dark"] .blk-checkpoint, [data-theme="dark"] .blk-try { background: #172C28; }
+[data-theme="dark"] .blk-checkpoint .blk-title, [data-theme="dark"] .blk-try .blk-title,
+[data-theme="dark"] .codeblock.tree .add { color: #80DCC3; }
+.footer select { font: inherit; padding: 4px; }
+
+[data-theme="dark"] .side-chapters .planned { color: var(--muted); }
+[data-theme="dark"] .route a.done::after, [data-theme="dark"] .side-chapters a.done::after { color: #80DCC3; }
+:root[data-theme="light"] { --accent: #3C52C6; }
+.prose pre:focus-visible, .diagram-frame:focus-visible { outline-offset: -2px; }
