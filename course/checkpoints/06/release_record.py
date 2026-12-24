@@ -13,6 +13,10 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def python_files(folder):
+    return {path.relative_to(folder): path.read_bytes() for path in folder.rglob("*.py")}
+
+
 def verify(run, expected):
     state = read(run / "run.json")
     require(state["demo"] and state["sandbox"] == "docker", "Choose a scripted Docker run.")
@@ -32,12 +36,16 @@ def verify(run, expected):
     covered = {row["criterion_id"] for row in suite["coverage"]
                if row["test_functions"] and set(row["test_functions"]) <= passed}
     require(ids == covered == {"AC-1", "AC-2", "AC-3", "AC-4"}, "A criterion lacks a passing test.")
-    for item in suite["files"]:
-        source = Path(item["path"])
-        require(not source.is_absolute() and ".." not in source.parts and source.parts[0] == "tests",
-                "Unexpected QA test path.")
-        require(all((base / source).read_bytes() == item["content"].encode("utf-8")
-                    for base in (rounds / "1", rounds / "2", run / "feature")), "Test files differ.")
+    tests = {Path(item["path"]): item["content"].encode("utf-8") for item in suite["files"]}
+    require(tests and all(path.parts and path.parts[0] == "tests" and ".." not in path.parts
+                          for path in tests), "Unexpected QA test paths.")
+    final_files = python_files(run / "feature")
+    tested_files = python_files(rounds / "2")
+    require(any(path.parts[0] == "src" for path in tested_files), "Round 2 has no saved source.")
+    require(final_files == tested_files, "The final feature differs from the files tested in round 2.")
+    for round_dir in (rounds / "1", rounds / "2"):
+        actual = {Path("tests") / path: data for path, data in python_files(round_dir / "tests").items()}
+        require(actual == tests, "The saved tests differ from QA's suite.")
     review = read(artefacts / "Review.json")
     require(not any(f["severity"] == "blocker" for f in review["findings"]), "Review has a blocker.")
     decisions = [e for e in events if e["event"] == "decision"]
