@@ -20,7 +20,11 @@ class HandoffTests(unittest.TestCase):
         brief, _ = build_backlog("Apply a grocery discount.", record)
         self.assertEqual([role for role, _ in calls], ["product_owner", "business_analyst"])
         self.assertEqual(calls[0][1], "Apply a grocery discount.")
-        self.assertEqual(calls[1][1], brief.model_dump_json())
+        try:
+            received = json.loads(calls[1][1])
+        except json.JSONDecodeError:
+            self.fail(f"The analyst received {calls[1][1]!r} instead of a JSON brief.")
+        self.assertEqual(received, brief.model_dump(mode="json"))
         self.assertEqual(brief.title, "Weekend checkout")
 
     def test_missing_field_stops_before_the_analyst(self):
