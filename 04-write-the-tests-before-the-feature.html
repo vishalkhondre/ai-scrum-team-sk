@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-course="ai-scrum-team-sk" data-theme="light"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write the tests before the feature · Build an AI Scrum Team, Test-First</title><meta name="description" content="Tie each acceptance criterion to a test.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/course.css">
+</head><body class="topic"><a class="skip" href="#content">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" width="20" height="20" alt="">AI Scrum Team</a>
+<nav class="tabs" aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#chapters">Chapters</a><a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14">Project code</a></nav></div></header>
+<main id="content" class="topic-main"><div class="wrap topic-grid has-side">
+<nav class="sidenav" aria-label="Chapters"><div class="sidenav-inner"><div class="side-title">Course chapters</div><ol class="side-chapters"><li><span class="n">01</span> <a href="01-stop-before-anyone-writes-code.html" data-chapter="01-stop-before-anyone-writes-code">Stop before anyone writes code</a></li><li><span class="n">02</span> <a href="02-give-two-roles-a-shared-contract.html" data-chapter="02-give-two-roles-a-shared-contract">Give two roles a shared contract</a></li><li><span class="n">03</span> <a href="03-put-a-person-in-charge-of-scope.html" data-chapter="03-put-a-person-in-charge-of-scope">Put a person in charge of scope</a></li><li><span class="n">04</span> <a href="04-write-the-tests-before-the-feature.html" data-chapter="04-write-the-tests-before-the-feature" aria-current="page">Write the tests before the feature</a></li><li><span class="n">05</span> <span class="planned">Let a failing test send the work back · Planned</span></li><li><span class="n">06</span> <span class="planned">Decide whether to release · Planned</span></li></ol></div></nav>
+<article class="prose" data-chapter="04-write-the-tests-before-the-feature"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">AI Scrum Team</a></nav>
+<div class="chapter-meta"><span>Chapter 4 of 6</span><span>about 30 minutes (estimate)</span></div>
+<h1>Write the tests before the feature</h1><p>A FRESH5 code takes 5.00 off a basket worth exactly 30.00. What if the basket is one cent short? A test at 30.00 can pass even if the shop gives the discount to both customers.</p>
+<p>You’ll take over one piece of QA’s job. You’ll read the architect’s interface, write the missing test for the cheaper basket, and link it to the acceptance criterion that calls for it. By the end, you’ll have four tests to hand to the developer. You can do this before there’s an endpoint to call.</p>
+<h2 id="open-your-practice-checkout">Open your practice checkout</h2>
+<p><strong>Coming from chapter 3?</strong> Open the same repository in Bash and activate the environment with <code>source .venv/bin/activate</code>. Start in the directory containing <code>scrum_team/</code> and <code>examples/</code>. This exercise uses a new run, so it works whether you stopped your scope run or left it waiting.</p>
+<p><strong>Starting here?</strong> Use Git, Bash and Python 3.12. On Windows, use WSL. Run this from a parent directory using a new folder name:</p>
+<pre><code class="language-sh">git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git scrum-qa-practice &amp;&amp;
+cd scrum-qa-practice &amp;&amp;
+git checkout --detach 68e23045a24904dd4e96a7d11312eb9561120c14 &amp;&amp;
+python3.12 -m venv .venv &amp;&amp;
+source .venv/bin/activate &amp;&amp;
+python -m pip install --require-hashes -r requirements.txt
+</code></pre>
+<h2 id="capture-what-qa-hands-to-the-developer">Capture what QA hands to the developer</h2>
+<p>From either starting point, fetch the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/0e1a673966035f4681d7a94cb2f4c08f05710d33/course/checkpoints/04">worked chapter 4 checkpoint</a>. It contains a small helper that approves a disposable scripted run and saves the tests before the developer can reply. Keep the same Bash session for the rest of the chapter.</p>
+<pre><code class="language-sh">git fetch origin ch-write-tests-before-feature &amp;&amp;
+lab=$(mktemp -d qa-practice.XXXXXX) &amp;&amp;
+git show 0e1a673966035f4681d7a94cb2f4c08f05710d33:course/checkpoints/04/qa_lab.py &gt; &quot;$lab/qa_lab.py&quot; &amp;&amp;
+PYTHONPATH=&quot;$PWD&quot; python &quot;$lab/qa_lab.py&quot; capture
+</code></pre>
+<p>The terminal shows <code>architect ...</code>, <code>qa ...</code>, then <code>developer ...</code>. That last line means it was the developer’s turn. The helper interrupts the first call for an implementation. This stopping point belongs to the exercise. The normal CLI continues past it. Fetching the helper and installing dependencies need internet access. The scripted run needs neither a model key nor Docker.</p>
+<p>The temporary run folder shown by the CLI disappears. Your copies are in <code>"$lab"</code>. Inspect what the team finished, in order:</p>
+<pre><code class="language-sh">python - &quot;$lab&quot; &lt;&lt;'PY'
+import json
+import sys
+from pathlib import Path
+
+lab = Path(sys.argv[1])
+for line in (lab / &quot;events.jsonl&quot;).read_text().splitlines():
+    event = json.loads(line)
+    if event[&quot;event&quot;] == &quot;agent&quot;:
+        print(event[&quot;role&quot;], &quot;wrote&quot;, event[&quot;output&quot;])
+    elif event[&quot;event&quot;] == &quot;decision&quot;:
+        print(event[&quot;gate&quot;], &quot;decision:&quot;, event[&quot;action&quot;])
+design = json.loads((lab / &quot;artefacts/Design.json&quot;).read_text())
+for module in design[&quot;modules&quot;]:
+    print(module[&quot;path&quot;], &quot;-&gt;&quot;, module[&quot;public_interface&quot;])
+PY
+</code></pre>
+<p>Look for <code>scope decision: approve</code>, then <code>architect wrote Design</code> and <code>qa wrote TestSuite</code>. The log records completed role replies. There’s no <code>developer wrote Implementation</code>. In the design, <code>POST /basket/promo</code> accepts <code>subtotal_cents</code> and <code>code</code>. The QA tests can use that interface before the developer implements it.</p>
+<h2 id="find-the-missing-example">Find the missing example</h2>
+<p>The folder <code>artefacts/</code> holds the original backlog, design and QA suite. The helper also made an <strong>editable copy</strong> with one test and its coverage entry removed. You’ll edit <code>tests/test_promo_api.py</code> and <code>coverage.json</code> inside the lab. Editing these copies leaves the saved QA reply intact. Read them and run the project’s coverage check:</p>
+<pre><code class="language-sh">cat &quot;$lab/tests/test_promo_api.py&quot;
+cat &quot;$lab/coverage.json&quot;
+PYTHONPATH=&quot;$PWD&quot; python &quot;$lab/qa_lab.py&quot; check
+</code></pre>
+<p>Expect a nonzero exit and <code>AC-3 has no test</code>. That’s the first failure you want. If Python reports that it can’t import <code>scrum_team</code>, return to the repository root, activate its environment and repeat the check with <code>PYTHONPATH="$PWD"</code> as shown. Here, <em>coverage</em> means a list connecting each acceptance criterion to one or more test functions. The checker reads the Python source without importing or running the tests.</p>
+<table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Example from the backlog</th>
+<th>What a test should observe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-1</td>
+<td>SAVE10 on 20.00</td>
+<td>Discount 200 cents, total 1800 cents</td>
+</tr>
+<tr>
+<td>AC-2</td>
+<td>FRESH5 on exactly 30.00</td>
+<td>Discount 500 cents, total 2500 cents</td>
+</tr>
+<tr>
+<td>AC-3</td>
+<td>FRESH5 on 29.99</td>
+<td>Discount 0 cents, total 2999 cents</td>
+</tr>
+<tr>
+<td>AC-4</td>
+<td>NOPE on 20.00</td>
+<td>HTTP 422 and the detail <code>Unknown promo code: NOPE</code></td>
+</tr>
+</tbody>
+</table>
+<p>Read the assertions for AC-2 and AC-4 in the file. One checks money in the response body. The other checks an HTTP status and an error message. What two values will your AC-3 assertion need?</p>
+<h2 id="give-ac-3-a-test-name">Give AC-3 a test name</h2>
+<p>Add a row to the editable coverage file. Then run the check again:</p>
+<pre><code class="language-sh">python - &quot;$lab/coverage.json&quot; &lt;&lt;'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+rows = json.loads(path.read_text())
+if not any(row[&quot;criterion_id&quot;] == &quot;AC-3&quot; for row in rows):
+    rows.append({&quot;criterion_id&quot;: &quot;AC-3&quot;, &quot;test_functions&quot;: [&quot;test_fresh5_does_not_apply_below_30&quot;]})
+path.write_text(json.dumps(rows, indent=2) + &quot;\n&quot;)
+PY
+PYTHONPATH=&quot;$PWD&quot; python &quot;$lab/qa_lab.py&quot; check
+</code></pre>
+<p>This time the checker names the problem more precisely:</p>
+<pre><code class="language-text">AC-3: test functions not defined where pytest collects them: ['test_fresh5_does_not_apply_below_30']
+AC-3 has no test
+</code></pre>
+<p>The row is a promise to supply a test. It gives QA and the developer a shared name, but the promised function still has to exist.</p>
+<h2 id="write-the-test-before-there-is-an-endpoint">Write the test before there is an endpoint</h2>
+<p>Open <code>"$lab/tests/test_promo_api.py"</code> in your editor. Add the following function at the end of the file, starting <code>def</code> at the left margin. The existing <code>post</code> helper sends a basket to the endpoint described in the design.</p>
+<pre><code class="language-python">def test_fresh5_does_not_apply_below_30():
+    response = post(2999, &quot;FRESH5&quot;)
+    assert response.json() == {&quot;discount_cents&quot;: 0, &quot;total_cents&quot;: 2999}
+</code></pre>
+<p>At 2999 cents, the shop should keep all 2999 cents. Checking both fields would catch a response that says “no discount” but quietly lowers the total.</p>
+<pre><code class="language-sh">PYTHONPATH=&quot;$PWD&quot; python &quot;$lab/qa_lab.py&quot; check
+</code></pre>
+<pre><code class="language-text">AC-1 -&gt; test_save10_takes_ten_percent
+AC-2 -&gt; test_fresh5_applies_at_exactly_30
+AC-3 -&gt; test_fresh5_does_not_apply_below_30
+AC-4 -&gt; test_unknown_code_is_rejected
+</code></pre>
+<p>This result tells you that all four IDs in the backlog have links to functions the checker can find. You haven’t run an endpoint test yet. The test module imports <code>promo_api</code>, which the developer still needs to supply.</p>
+<p><strong>Try breaking the example without breaking the map.</strong> In your new function change only <code>post(2999, "FRESH5")</code> to <code>post(3000, "FRESH5")</code>. Predict what the mapping check will say and run it again. It still lists four links. The name exists, but its input now tests exactly 30.00 and its expected result contradicts AC-2. Restore <code>2999</code> and run the check again. Reviewing the assertions catches a mistake that counting links would miss.</p>
+<h2 id="checkpoint-and-recovery">Checkpoint and recovery</h2>
+<p>Your finished lab has four named tests, four coverage links, and a log showing that QA finished before the developer returned any code. The <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/workflow.py">workflow</a> runs this same project check on QA’s reply. If a criterion has no test, QA gets another attempt. After three invalid replies, the run stops with an error before it can hand work to the developer.</p>
+<p>If you reopen the shell, activate the environment again. Use <code>ls -d qa-practice.*/</code> to find the lab you want and set <code>lab</code> to that path. To compare your work with all four tests in the original QA reply, print the saved source:</p>
+<pre><code class="language-sh">python - &quot;$lab/artefacts/TestSuite.json&quot; &lt;&lt;'PY'
+import json
+import sys
+from pathlib import Path
+
+suite = json.loads(Path(sys.argv[1]).read_text())
+print(suite[&quot;files&quot;][0][&quot;content&quot;])
+PY
+</code></pre>
+<p>The worked AC-3 test makes the request and checks the result in one line. Yours uses a <code>response</code> variable. Both should send the same basket and expect the same two amounts. To start the exercise again without replacing any edits, repeat the capture block from the repository root. It creates a new lab folder.</p>
+<p>Keep this lab folder so you can compare your tests with the ones the workflow runs later.</p>
+<p><strong>Next.</strong> In chapter 5 you’ll run the tests against the developer’s first implementation and use the failing example to guide the repair.</p>
+<p><a href="index.html#map">Back to the course map</a></p>
+<div class="complete"><button class="btn" type="button" id="mark-complete" aria-pressed="false" data-chapter="04-write-the-tests-before-the-feature"><span>Mark chapter as complete</span></button></div>
+<nav class="prevnext" aria-label="Chapter navigation"><a class="pn" href="03-put-a-person-in-charge-of-scope.html"><span><small>Previous · Chapter 3</small>Put a person in charge of scope</span></a><a class="pn" href="index.html#map">Course map</a></nav></article>
+<aside class="onpage" aria-label="On this page"><div class="onpage-inner"><div class="onpage-title">On this page</div><ul><li><a href="#open-your-practice-checkout">Open your practice checkout</a></li><li><a href="#capture-what-qa-hands-to-the-developer">Capture what QA hands to the developer</a></li><li><a href="#find-the-missing-example">Find the missing example</a></li><li><a href="#give-ac-3-a-test-name">Give AC-3 a test name</a></li><li><a href="#write-the-test-before-there-is-an-endpoint">Write the test before there is an endpoint</a></li><li><a href="#checkpoint-and-recovery">Checkpoint and recovery</a></li></ul></div></aside>
+</div></main>
+<footer class="footer"><div class="footer-inner"><p class="footer-small"><b>Build an AI Scrum Team, Test-First</b> · Vishal Khondre</p>
+<label>Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></footer>
+<script src="assets/app.js"></script><script src="assets/course.js"></script></body></html>
