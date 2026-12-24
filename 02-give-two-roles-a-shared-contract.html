@@ -14,7 +14,7 @@
 <h1>Give two roles a shared contract</h1><p>The Product Owner adds an assumption to a brief. The Business Analyst produces a plausible backlog. How would you know whether the analyst ever saw the assumption?</p>
 <p>In chapter 1 you saw two files appear before the team paused. Here you’ll build a small handoff you can test on its own. One role produces a <code>FeatureBrief</code>. Your code checks its fields and passes it to the next role. The analyst produces a <code>Backlog</code>. You’ll test the handoff by changing a title that only the Product Owner has seen.</p>
 <h2 id="open-your-practice-checkout">Open your practice checkout</h2>
-<p><strong>Continuing from chapter 1?</strong> Open your <code>scrum-scope-practice</code> repository in Bash and activate its environment with <code>source .venv/bin/activate</code>. Keep your paused run for chapter 3. The exercise creates two files in the repository root and leaves the run folder alone.</p>
+<p><strong>Continuing from chapter 1?</strong> Open your <code>scrum-scope-practice</code> repository in Bash and activate its environment with <code>source .venv/bin/activate</code>. Keep your paused run as a record of the original scope. Chapter 3 creates a separate practice run. The exercise creates two files in the repository root and leaves the run folder alone.</p>
 <p><strong>Joining here?</strong> From a parent directory, run this block with an unused folder name. Use Git, Bash and Python 3.12 (on Windows, use WSL). Setup downloads the project and its locked packages. The handoff itself runs without Docker, a model key or a model service.</p>
 <pre><code class="language-sh">git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git scrum-handoff-practice &amp;&amp;
 cd scrum-handoff-practice &amp;&amp;
@@ -74,7 +74,11 @@ class HandoffTests(unittest.TestCase):
         brief, _ = build_backlog(&quot;Apply a grocery discount.&quot;, record)
         self.assertEqual([role for role, _ in calls], [&quot;product_owner&quot;, &quot;business_analyst&quot;])
         self.assertEqual(calls[0][1], &quot;Apply a grocery discount.&quot;)
-        self.assertEqual(calls[1][1], brief.model_dump_json())
+        try:
+            received = json.loads(calls[1][1])
+        except json.JSONDecodeError:
+            self.fail(f&quot;The analyst received {calls[1][1]!r} instead of a JSON brief.&quot;)
+        self.assertEqual(received, brief.model_dump(mode=&quot;json&quot;))
         self.assertEqual(brief.title, &quot;Weekend checkout&quot;)
 
     def test_missing_field_stops_before_the_analyst(self):
@@ -138,7 +142,7 @@ def build_backlog(requirement, reply=scripted_reply):
 </code></pre>
 <pre><code class="language-sh">python -m unittest -v test_handoff.HandoffTests.test_analyst_receives_the_validated_brief
 </code></pre>
-<p>Expect one failure on <code>self.assertEqual(calls[1][1], brief.model_dump_json())</code>. The analyst received <code>Apply a grocery discount.</code>; the test expected the JSON containing <code>Weekend checkout</code>. If you see an import error, Python hasn’t reached the handoff yet. Check both filenames and your working directory.</p>
+<p>Expect one failure: <code>The analyst received 'Apply a grocery discount.' instead of a JSON brief.</code> The test reads the fields of the brief so spaces or key order in the JSON do not affect the result. If you see an import error, Python hasn’t reached the handoff yet. Check both filenames and your working directory.</p>
 <p>The demo analyst returns a fixed grocery backlog. It could give you the expected discounts even if you sent it the wrong prompt. Capturing the analyst’s input makes that mistake visible.</p>
 <h2 id="pass-the-validated-brief">Pass the validated brief</h2>
 <p>Replace <strong>handoff.py</strong> with the finished file below. The change that fixes the handoff is <code>brief.model_dump_json()</code> in the analyst call. The command-line section lets you inspect the resulting stories and criteria.</p>
@@ -190,18 +194,18 @@ US-2: As a customer I am told when a code is unknown
 <h2 id="try-one-change">Try one change</h2>
 <p>In <code>test_missing_field_stops_before_the_analyst</code>, temporarily delete the line <code>del data["open_questions"]</code> so the scripted brief keeps its open questions. Run just that test. The list is now present and the analyst will be called. The <code>with self.assertRaises(ValidationError)</code> assertion should fail because no validation error occurred. Restore the original line and run <code>python -m unittest -v test_handoff</code> to get all four passes back.</p>
 <h2 id="checkpoint-and-recovery">Checkpoint and recovery</h2>
-<p>Compare your two root files with the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/edf18e149fc00dbcebcd39eeb92271a736f9a8e8/course/checkpoints/02">worked chapter 2 checkpoint</a>. To recover both files without overwriting your practice work, keep the virtual environment active and run this from the root of your practice repository. Choose an unused sibling folder name. This makes a second checkout that can use your already installed dependencies:</p>
+<p>Compare your two root files with the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/5100fe7ae6649ad052677b8dba9286aa27712132/course/checkpoints/02">worked chapter 2 checkpoint</a>. To recover both files without overwriting your practice work, keep the virtual environment active and run this from the root of your practice repository. Choose an unused sibling folder name. This makes a second checkout that can use your already installed dependencies:</p>
 <pre><code class="language-sh">(
   set -e
-  git fetch origin ch-give-two-roles-a-shared-contract
-  git worktree add --detach ../scrum-handoff-recovery edf18e149fc00dbcebcd39eeb92271a736f9a8e8
+  git fetch origin ch-give-two-roles-a-shared-contract-reviewed
+  git worktree add --detach ../scrum-handoff-recovery 5100fe7ae6649ad052677b8dba9286aa27712132
   cd ../scrum-handoff-recovery
   cp course/checkpoints/02/handoff.py course/checkpoints/02/test_handoff.py .
   python -m unittest -v test_handoff
   python handoff.py
 )
 </code></pre>
-<p>Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Keep the original paused scope run for the next chapter. If you joined here, chapter 1’s demo command can create one when you need it.</p>
+<p>Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Chapter 3 starts its own scope run in this same repository. You can continue there from either starting point.</p>
 <p><strong>Next.</strong> <a href="03-put-a-person-in-charge-of-scope.html">Chapter 3</a> lets a person approve the scope or send it back for revision.</p>
 <p><a href="index.html#map">Back to the course map</a></p>
 <div class="complete"><button class="btn" type="button" id="mark-complete" aria-pressed="false" data-chapter="02-give-two-roles-a-shared-contract"><span>Mark chapter as complete</span></button></div>
