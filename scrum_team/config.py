@@ -25,7 +25,7 @@ def client_for(role: str) -> Any:
         key = _env("AZURE_OPENAI_API_KEY", "AZURE_OPENAI_KEY")
         if not key:
             raise ConfigError("Set AZURE_OPENAI_API_KEY for the Azure OpenAI endpoint.")
-        url = urlsplit(endpoint)  # the Semantic Kernel version used the full deployment URL
+        url = urlsplit(endpoint)  # a full deployment URL also works
         return OpenAIChatCompletionClient(
             model, azure_endpoint=f"{url.scheme}://{url.netloc}", api_key=key,
             api_version=_env("AZURE_OPENAI_API_VERSION"),

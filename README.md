@@ -1,10 +1,6 @@
-# 🤝 AI Scrum Team with Semantic Kernel 🚀
+# 🤝 AI Scrum Team
 
-This repo demonstrates how to build an **AI-first Scrum Team** using the [Microsoft Semantic Kernel](https://github.com/microsoft/semantic-kernel) **Group Chat Orchestration** pattern.
-
-## 🆕 Microsoft Agent Framework version
-
-`scrum_team/` is a second, newer team built on [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/?pivots=programming-language-python), the successor to Semantic Kernel. It goes further than documents: it writes the feature, runs its tests and stops for your approval. The original Semantic Kernel version described below is unchanged.
+A team of AI agents that takes a written requirement and builds a small, tested Python feature. You approve the scope at the start and the release at the end. It runs on [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/?pivots=programming-language-python).
 
 ```mermaid
 flowchart LR
@@ -19,7 +15,55 @@ flowchart LR
     G2 -. fix-tests .-> QA
 ```
 
-How it works:
+## 👥 The Team
+
+| Role | Produces |
+| --- | --- |
+| **Product Owner** | Feature brief with scope, assumptions and open questions |
+| **Business Analyst** | User stories with numbered acceptance criteria |
+| **Solution Architect** | Modules, interfaces, design decisions and risks |
+| **QA** | Tests, written before any code exists |
+| **Developer** | The code |
+| **Code Reviewer** | Findings; blockers go back to the developer |
+
+See [examples/delivery_slots](examples/delivery_slots) for the output of a full run with real language models.
+
+## 🏃 Quick Start
+
+You need Python 3.11 or later and Docker.
+
+1. **Clone and install**
+
+   ```bash
+   git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git
+   cd ai-scrum-team-sk
+   pip install --require-hashes -r requirements.txt
+   docker build -t scrum-team-sandbox sandbox
+   ```
+
+2. **Start a run.** `--demo` uses scripted agents, so it needs no model or key.
+
+   ```bash
+   python -m scrum_team run examples/promo_code_requirement.txt --demo
+   ```
+
+3. **Answer when it stops.** The run prints its ID and the choices it accepts.
+
+   ```bash
+   python -m scrum_team decide <run-id> approve
+   ```
+
+   To ask for changes instead:
+
+   ```bash
+   python -m scrum_team decide <run-id> revise -m "Codes must be case-insensitive"
+   ```
+
+## 🔑 Use a Real Model
+
+Copy `.env.example` to `.env`, fill it in and drop `--demo`. The model must support structured outputs. `SCRUM_MODEL_<ROLE>` gives one role its own model, for example a stronger one for `REVIEWER`. `--token-budget` (default 500,000) caps a run, and is checked before each model call; after raising it, use `python -m scrum_team continue <run-id> --token-budget 800000`.
+
+## ⚙️ How It Works
 
 - **Code decides the order, agents do the thinking.** The process is a workflow graph, not a group chat. Agents hand over typed artefacts.
 - **Tests come first and the developer cannot change them.** Every acceptance criterion must be linked to a test that ran and passed.
@@ -27,30 +71,7 @@ How it works:
 - **Rework is limited.** After 3 failed rounds (`--max-rework`) the team asks you for help.
 - **Runs can wait.** Each pause is saved, so you can approve days later or continue after a crash.
 
-### Try it without a model
-
-Needs Python 3.11 or newer and Docker.
-
-```bash
-pip install --require-hashes -r requirements-maf.txt
-docker build -t scrum-team-sandbox sandbox
-python -m scrum_team run examples/promo_code_requirement.txt --demo
-```
-
-The run stops at the scope gate and prints the command to answer it:
-
-```bash
-python -m scrum_team decide <run-id> approve
-python -m scrum_team decide <run-id> revise -m "Codes must be case-insensitive"
-```
-
-See [examples/delivery_slots](examples/delivery_slots) for the output of a full run with real language models.
-
-### Use a real model
-
-Copy `.env.example` to `.env`, fill it in and drop `--demo`. The model must support structured outputs. `SCRUM_MODEL_<ROLE>` gives one role its own model, for example a stronger one for `REVIEWER`. `--token-budget` (default 500,000) caps a run, and is checked before each model call; after raising it, use `python -m scrum_team continue <run-id> --token-budget 800000`.
-
-### What you get
+## 📦 What You Get
 
 Each run has its own folder, `output/<run-id>/`:
 
@@ -63,57 +84,23 @@ Each run has its own folder, `output/<run-id>/`:
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces.
 
-### Limits
+## ⚠️ Limits
 
-- It builds new, small Python features (standard library and FastAPI). It does not edit an existing codebase or open pull requests.
+- It builds small Python features from scratch (standard library and FastAPI). It does not edit an existing codebase or open pull requests.
 - Generated code runs without network access. `--sandbox local` skips Docker, but then that code runs directly on your machine.
 - Passing tests are evidence, not proof. The tests import the generated code, so deliberately hostile code could fake a pass. Read the code before you approve a release.
 - Keep the version pins. `agent-framework` 1.26.1 and 1.26.2 on PyPI were [malicious](https://github.com/advisories/GHSA-764m-3ppc-5m73).
 
-Run this project's tests with `python -m pytest tests`.
-
----
-
-## 📌 Use Case
-
-Simulate a collaborative Scrum team that turns raw requirements into production-ready Agile artifacts:
-- **Product Owner Agent:** Generates System Requirements Specification (SRS).
-- **Business Analyst Agent:** Breaks SRS into detailed User Stories & Acceptance Criteria.
-- **Solution Architect Agent:** Designs Solution Architecture, identifies technical dependencies.
-- **QA Agent:** Writes Test Scenarios and Test Cases in Gherkin syntax.
-
-Input: ✏️ *“As a customer, I want to order groceries online for same-day delivery...”*  
-Output: ✅ SRS ➜ User Stories ➜ Solution Design ➜ Test Cases.
-
----
-
 ## 🗂️ Repo Structure
 
-| Folder | Purpose |
-| ------ | ------- |
-| `agents/` | Defines each Scrum role agent and its instructions. |
-| `manager/` | Contains the `ScrumGroupChatManager` class to control conversation flow, turn-taking, and termination. |
-| `runtime/` | Orchestrates the agents with Semantic Kernel GroupChatOrchestration. |
-| `examples/` | Includes example raw requirements for testing. |
-| `.env.example` | Sample for environment variables. |
-| `requirements.txt` | Python dependencies. |
+| Path | Purpose |
+| --- | --- |
+| `scrum_team/` | The agent team: roles, workflow, checks, sandbox and command line |
+| `sandbox/` | Docker image the generated tests run in |
+| `examples/` | Example requirements and one complete run |
+| `tests/` | Tests for this project. Run them with `python -m pytest tests` |
+| `requirements.txt` | Locked dependencies, generated from `requirements.in` |
 
----
+## License
 
-## ⚙️ How It Works
-
-✅ **1.** Load raw requirements from file or input.  
-✅ **2.** Pass to the group chat orchestration.  
-✅ **3.** Agents collaborate:  
-   1️⃣ PO ➜ 2️⃣ BA ➜ 3️⃣ SA ➜ 4️⃣ QA  
-✅ **4.** The manager coordinates turns & stops when the final deliverables are ready.  
-✅ **5.** Final results are printed and saved.
-
----
-
-## 🏃‍♂️ Quick Start
-
-1. **Clone the repo**
-   ```bash
-   git clone https://github.com/your-org/ai-scrum-team-sk.git
-   cd ai-scrum-team-sk
+[MIT](LICENSE)
