@@ -1,3 +1,0 @@
-As a customer, I want to apply a promo code to my grocery basket so that I pay less.
-We need an API endpoint for it. SAVE10 takes 10% off. FRESH5 takes 5.00 off baskets of 30.00 or more.
-Unknown codes must be rejected with a clear message.

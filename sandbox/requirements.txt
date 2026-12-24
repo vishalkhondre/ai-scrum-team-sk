@@ -1,4 +1,0 @@
-# Everything generated code may import, besides the standard library.
-pytest==9.2.0
-fastapi==0.168.4
-httpx2==2.18.2

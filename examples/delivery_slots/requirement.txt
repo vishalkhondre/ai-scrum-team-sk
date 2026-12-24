@@ -1,3 +1,0 @@
-Customers should be able to book a same-day delivery slot for their order through our API.
-Slots are 2 hours long between 10:00 and 20:00. Same-day booking closes at 14:00.
-A slot can only take 3 orders. People should be able to cancel. Don't let the same order book twice.

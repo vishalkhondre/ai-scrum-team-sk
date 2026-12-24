@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-course="ai-scrum-team-sk" data-theme="light"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stop before anyone writes code · Build an AI Scrum Team, Test-First</title><meta name="description" content="Read the scope brief and check who acted before approval.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/course.css">
+</head><body class="topic"><a class="skip" href="#content">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" width="20" height="20" alt="">AI Scrum Team</a>
+<nav class="tabs" aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#chapters">Chapters</a><a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14">Project code</a></nav></div></header>
+<main id="content" class="topic-main"><div class="wrap topic-grid has-side">
+<nav class="sidenav" aria-label="Chapters"><div class="sidenav-inner"><div class="side-title">Course chapters</div><ol class="side-chapters"><li><span class="n">01</span> <a href="01-stop-before-anyone-writes-code.html" data-chapter="01-stop-before-anyone-writes-code" aria-current="page">Stop before anyone writes code</a></li><li><span class="n">02</span> <span class="planned">Give two roles a shared contract · Planned</span></li><li><span class="n">03</span> <span class="planned">Put a person in charge of scope · Planned</span></li><li><span class="n">04</span> <span class="planned">Write the tests before the feature · Planned</span></li><li><span class="n">05</span> <span class="planned">Let a failing test send the work back · Planned</span></li><li><span class="n">06</span> <span class="planned">Decide whether to release · Planned</span></li></ol></div></nav>
+<article class="prose" data-chapter="01-stop-before-anyone-writes-code"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">AI Scrum Team</a></nav>
+<div class="chapter-meta"><span>Chapter 1 of 6</span><span>about 25 minutes, plus installation (estimate)</span></div>
+<h1>Stop before anyone writes code</h1><p>A grocery store wants a promo-code endpoint. Its FRESH5 offer takes 5.00 off a basket of “30.00 or more”. You’re about to let a team build it. What discount should someone get at <strong>exactly 30.00</strong>? What about <strong>29.99</strong>? Write both answers down before you run anything.</p>
+<p>In this chapter you’ll run the finished project up to its first decision. The Product Owner turns the request into a short brief. The Business Analyst turns that brief into examples the team can check. You’ll inspect both and leave the run waiting for your decision. By the end of the course the team will build and test a feature. Here, reaching the pause is the result you want.</p>
+<h2 id="start-with-a-clean-checkout">Start with a clean checkout</h2>
+<p>Use Git and Python 3.12 in a Bash terminal on Linux, macOS or Windows with WSL. On Windows, run the whole exercise inside WSL. You need internet access for setup. The scripted demo needs no model account, API key or .env file. Docker comes later, when the team actually runs generated tests.</p>
+<p>From a parent directory, use a new folder for this exercise. The fixed commit keeps your output comparable with the lesson.</p>
+<pre><code class="language-sh">git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git scrum-scope-practice &amp;&amp;
+cd scrum-scope-practice &amp;&amp;
+git checkout --detach 68e23045a24904dd4e96a7d11312eb9561120c14 &amp;&amp;
+python3.12 -m venv .venv &amp;&amp;
+source .venv/bin/activate &amp;&amp;
+python -m pip install --require-hashes -r requirements.txt
+</code></pre>
+<p>Git’s “detached HEAD” message is expected. You’re reading a specific version. If a step fails, fix that step before starting the team. If Python cannot create a virtual environment, check that Python 3.12 and its venv support are installed in this shell.</p>
+<p>Read the request the team will receive:</p>
+<pre><code class="language-sh">cat examples/promo_code_requirement.txt
+</code></pre>
+<p>The request describes two offers. SAVE10 takes ten percent off. FRESH5 has the threshold you just considered. It also asks for a clear error when a code is unknown. It says nothing about expiry dates.</p>
+<h2 id="run-the-team-to-the-scope-decision">Run the team to the scope decision</h2>
+<pre><code class="language-sh">python -m scrum_team --output preview run examples/promo_code_requirement.txt --demo
+</code></pre>
+<p><code>--demo</code> uses scripted replies for the roles. The workflow still calls the roles in order, writes their files and records where it paused. Keep this flag on the command. Use the supplied promo-code request for the replay; changing the input text does not turn scripted replies into a new model-generated plan.</p>
+<p>Look for these lines from the run:</p>
+<pre><code class="language-text">  product_owner ...
+  business_analyst ...
+  scope_gate ...
+
+=== Your decision: scope ===
+</code></pre>
+<p>The program returns you to your shell. It also prints a <code>Files:</code> line followed by a path such as <code>preview/&lt;run-id&gt;</code>. Your run ID will differ. The last line suggests an approval command. <strong>Leave that command unrun.</strong> Approving would move the team into design, implementation and testing.</p>
+<h2 id="read-the-handoff">Read the handoff</h2>
+<p>Keep using the same terminal, in the repository root. Run the next line, then paste the path printed <strong>after</strong> <code>Files:</code> and press Enter.</p>
+<pre><code class="language-sh">read -r -p &quot;Run folder from Files: &quot; run_dir
+</code></pre>
+<pre><code class="language-sh">python -m json.tool &quot;$run_dir/artefacts/FeatureBrief.json&quot;
+python -m json.tool &quot;$run_dir/artefacts/Backlog.json&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Open this</th>
+<th>Look for</th>
+<th>Decision it helps you make</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FeatureBrief.json</code></td>
+<td>The team treats amounts as cents. Managing codes and combining codes are out of scope. “Do codes expire?” is still open.</td>
+<td>Are these assumptions acceptable for this feature?</td>
+</tr>
+<tr>
+<td><code>Backlog.json</code></td>
+<td>Under US-1, AC-2 covers exactly 30.00 and AC-3 covers 29.99. Under US-2, AC-4 covers an unknown code.</td>
+<td>Are the examples precise enough for QA to write tests?</td>
+</tr>
+</tbody>
+</table>
+<p>Compare your predictions with the backlog. At 30.00, AC-2 says to take off 5.00. At 29.99, AC-3 says to take off nothing. “At least 30.00” and “more than 30.00” differ by one basket in these examples. That one basket is worth spelling out before a developer writes the comparison.</p>
+<p>Notice what you have so far: planned behaviour. The four criteria have IDs, but there are no passing feature tests yet.</p>
+<h2 id="prove-the-team-stopped">Prove the team stopped</h2>
+<p>Run this check against the folder you just inspected. It reads the saved status and the event log. It also checks whether any feature source or tests have appeared.</p>
+<pre><code class="language-sh">python - &quot;$run_dir&quot; &lt;&lt;'PY'
+import json
+import sys
+from pathlib import Path
+
+folder = Path(sys.argv[1])
+state = json.loads((folder / &quot;run.json&quot;).read_text())
+events = [json.loads(line) for line in (folder / &quot;events.jsonl&quot;).read_text().splitlines()]
+roles = [event[&quot;role&quot;] for event in events if event[&quot;event&quot;] == &quot;agent&quot;]
+
+assert state[&quot;status&quot;] == &quot;waiting&quot; and state[&quot;pending&quot;][&quot;gate&quot;] == &quot;scope&quot;
+assert roles == [&quot;product_owner&quot;, &quot;business_analyst&quot;]
+assert all(event[&quot;event&quot;] != &quot;tests&quot; for event in events)
+assert not any((folder / &quot;feature&quot;).rglob(&quot;*.py&quot;))
+print(&quot;Waiting at scope. Only the Product Owner and Business Analyst have acted.&quot;)
+PY
+</code></pre>
+<p>A green result here means the team stopped at the right place. It says nothing yet about whether the discount calculation works. If the check fails, inspect <code>run.json</code> and <code>events.jsonl</code>. Make sure you pasted this run’s path. If you already approved it, keep that folder and start a new demo run to get a fresh scope decision.</p>
+<h2 id="make-your-decision-on-paper">Make your decision on paper</h2>
+<p>Pick one response and give a reason tied to a file you read.</p>
+<ul>
+<li><strong>Approve</strong> if the two boundary examples and the exclusions are enough to start. For instance, you might agree that marketing will handle expiry outside this feature.</li>
+<li><strong>Revise</strong> if expiry changes what the endpoint should return. Write the missing example: what happens when a shopper presents an expired code?</li>
+<li><strong>Stop</strong> if the team is solving the wrong problem.</li>
+</ul>
+<p>The team has recorded an open question; it has not decided the policy for you. Keep your answer for the later chapter on approvals.</p>
+<h2 id="checkpoint-and-recovery">Checkpoint and recovery</h2>
+<p>Your checkpoint is a run with a brief, a backlog, two agent calls and a pending scope decision. Keep its folder. To come back later, open the repository root, activate <code>.venv</code> again, and set <code>run_dir</code> to the same printed path. If you lost the path, <code>ls -d preview/*/</code> lists the run folders; inspect their <code>run.json</code> files to find yours.</p>
+<p><strong>Try it.</strong> Ask the CLI to continue your own paused run. The following command uses its ID and the same output directory:</p>
+<pre><code class="language-sh">python -m scrum_team --output preview continue &quot;$(basename &quot;$run_dir&quot;)&quot;
+</code></pre>
+<p>It should display the same scope decision. Re-run the check above: no architect, developer or reviewer has acted. To recover from a missing run folder, repeat the original <code>run ... --demo</code> command. It creates a new ID. If the older folder still exists, keep it for comparison. Use only checkpoints you created locally.</p>
+<p><a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14">Worked project at the fixed revision</a> · <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/demo.py">Scripted role replies</a></p>
+<p><strong>Next:</strong> Chapter 2 will build the contract between the two roles you just observed.</p>
+<p><a href="index.html#map">Back to the course map</a></p>
+<div class="complete"><button class="btn" type="button" id="mark-complete" aria-pressed="false" data-chapter="01-stop-before-anyone-writes-code"><span>Mark chapter as complete</span></button></div>
+<nav class="prevnext" aria-label="Chapter navigation"><a class="pn" href="index.html#map">Course map</a></nav></article>
+<aside class="onpage" aria-label="On this page"><div class="onpage-inner"><div class="onpage-title">On this page</div><ul><li><a href="#start-with-a-clean-checkout">Start with a clean checkout</a></li><li><a href="#run-the-team-to-the-scope-decision">Run the team to the scope decision</a></li><li><a href="#read-the-handoff">Read the handoff</a></li><li><a href="#prove-the-team-stopped">Prove the team stopped</a></li><li><a href="#make-your-decision-on-paper">Make your decision on paper</a></li><li><a href="#checkpoint-and-recovery">Checkpoint and recovery</a></li></ul></div></aside>
+</div></main>
+<footer class="footer"><div class="footer-inner"><p class="footer-small"><b>Build an AI Scrum Team, Test-First</b> · Vishal Khondre</p>
+<label>Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></footer>
+<script src="assets/app.js"></script><script src="assets/course.js"></script></body></html>
