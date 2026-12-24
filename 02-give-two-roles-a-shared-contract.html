@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en" data-course="ai-scrum-team-sk" data-theme="light"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Give two roles a shared contract · Build an AI Scrum Team, Test-First</title><meta name="description" content="Pass a typed brief from the Product Owner to the Business Analyst.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/course.css">
+</head><body class="topic"><a class="skip" href="#content">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" width="20" height="20" alt="">AI Scrum Team</a>
+<nav class="tabs" aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#chapters">Chapters</a><a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14">Project code</a></nav></div></header>
+<main id="content" class="topic-main"><div class="wrap topic-grid has-side">
+<nav class="sidenav" aria-label="Chapters"><div class="sidenav-inner"><div class="side-title">Course chapters</div><ol class="side-chapters"><li><span class="n">01</span> <a href="01-stop-before-anyone-writes-code.html" data-chapter="01-stop-before-anyone-writes-code">Stop before anyone writes code</a></li><li><span class="n">02</span> <a href="02-give-two-roles-a-shared-contract.html" data-chapter="02-give-two-roles-a-shared-contract" aria-current="page">Give two roles a shared contract</a></li><li><span class="n">03</span> <span class="planned">Put a person in charge of scope · Planned</span></li><li><span class="n">04</span> <span class="planned">Write the tests before the feature · Planned</span></li><li><span class="n">05</span> <span class="planned">Let a failing test send the work back · Planned</span></li><li><span class="n">06</span> <span class="planned">Decide whether to release · Planned</span></li></ol></div></nav>
+<article class="prose" data-chapter="02-give-two-roles-a-shared-contract"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">AI Scrum Team</a></nav>
+<div class="chapter-meta"><span>Chapter 2 of 6</span><span>about 35 minutes (estimate)</span></div>
+<h1>Give two roles a shared contract</h1><p>The Product Owner adds an assumption to a brief. The Business Analyst produces a plausible backlog. How would you know whether the analyst ever saw the assumption?</p>
+<p>In chapter 1 you saw two files appear before the team paused. Here you’ll build a small handoff you can test on its own. One role produces a <code>FeatureBrief</code>. Your code checks its fields and passes it to the next role. The analyst produces a <code>Backlog</code>. You’ll test the handoff by changing a title that only the Product Owner has seen.</p>
+<h2 id="open-your-practice-checkout">Open your practice checkout</h2>
+<p><strong>Continuing from chapter 1?</strong> Open your <code>scrum-scope-practice</code> repository in Bash and activate its environment with <code>source .venv/bin/activate</code>. Keep your paused run for chapter 3. The exercise creates two files in the repository root and leaves the run folder alone.</p>
+<p><strong>Joining here?</strong> From a parent directory, run this block with an unused folder name. Use Git, Bash and Python 3.12 (on Windows, use WSL). Setup downloads the project and its locked packages. The handoff itself runs without Docker, a model key or a model service.</p>
+<pre><code class="language-sh">git clone https://github.com/vishalkhondre/ai-scrum-team-sk.git scrum-handoff-practice &amp;&amp;
+cd scrum-handoff-practice &amp;&amp;
+git checkout --detach 68e23045a24904dd4e96a7d11312eb9561120c14 &amp;&amp;
+python3.12 -m venv .venv &amp;&amp;
+source .venv/bin/activate &amp;&amp;
+python -m pip install --require-hashes -r requirements.txt
+</code></pre>
+<p>From either starting point, check that the current Python can load the project’s two contracts:</p>
+<pre><code class="language-sh">python -c 'from scrum_team.models import FeatureBrief, Backlog; print(FeatureBrief.__name__, Backlog.__name__)'
+</code></pre>
+<p>Expect <code>FeatureBrief Backlog</code>. If the import fails, check that your shell is in the folder containing <code>scrum_team/</code> and the virtual environment is active.</p>
+<h2 id="decide-what-each-role-receives">Decide what each role receives</h2>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Input to this exercise</th>
+<th>Output to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Product Owner</td>
+<td>The raw grocery requirement</td>
+<td>A brief with a title, problem, scope, assumptions and open questions</td>
+</tr>
+<tr>
+<td>Business Analyst</td>
+<td>The validated brief, encoded as JSON</td>
+<td>Stories with numbered criteria, each with a given condition, action and expected result</td>
+</tr>
+</tbody>
+</table>
+<p>The project has already defined these types in <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/models.py">models.py</a>. For example, <code>open_questions</code> must be a list of strings. An empty list says “there are no questions to report”. Leaving the field out breaks the contract. A backlog can have the right field types and still use the same criterion ID twice, so the project also provides <code>check_backlog</code>.</p>
+<h2 id="write-the-tests-first">Write the tests first</h2>
+<p>Create <strong>test_handoff.py</strong> beside the project README. The first test records the two prompts and changes the brief title to “Weekend checkout”. If the analyst receives the original grocery request instead of the brief, the title can’t reach it. The other tests check a missing field, a duplicate ID, and the two FRESH5 boundary examples from chapter 1.</p>
+<pre><code class="language-python">import json
+import unittest
+
+from pydantic import ValidationError
+
+from handoff import build_backlog, scripted_reply
+
+
+class HandoffTests(unittest.TestCase):
+    def test_analyst_receives_the_validated_brief(self):
+        calls = []
+
+        def record(role, prompt):
+            calls.append((role, prompt))
+            data = json.loads(scripted_reply(role, prompt))
+            if role == &quot;product_owner&quot;:
+                data[&quot;title&quot;] = &quot;Weekend checkout&quot;
+            return json.dumps(data)
+
+        brief, _ = build_backlog(&quot;Apply a grocery discount.&quot;, record)
+        self.assertEqual([role for role, _ in calls], [&quot;product_owner&quot;, &quot;business_analyst&quot;])
+        self.assertEqual(calls[0][1], &quot;Apply a grocery discount.&quot;)
+        self.assertEqual(calls[1][1], brief.model_dump_json())
+        self.assertEqual(brief.title, &quot;Weekend checkout&quot;)
+
+    def test_missing_field_stops_before_the_analyst(self):
+        roles = []
+
+        def incomplete(role, prompt):
+            roles.append(role)
+            data = json.loads(scripted_reply(role, prompt))
+            del data[&quot;open_questions&quot;]
+            return json.dumps(data)
+
+        with self.assertRaises(ValidationError) as caught:
+            build_backlog(&quot;Apply a grocery discount.&quot;, incomplete)
+        errors = [(e[&quot;loc&quot;], e[&quot;type&quot;]) for e in caught.exception.errors()]
+        self.assertIn(((&quot;open_questions&quot;,), &quot;missing&quot;), errors)
+        self.assertEqual(roles, [&quot;product_owner&quot;])
+
+    def test_duplicate_criterion_id_is_rejected(self):
+        def repeated(role, prompt):
+            data = json.loads(scripted_reply(role, prompt))
+            if role == &quot;business_analyst&quot;:
+                criteria = data[&quot;stories&quot;][0][&quot;acceptance_criteria&quot;]
+                criteria[1][&quot;id&quot;] = criteria[0][&quot;id&quot;]
+            return json.dumps(data)
+
+        with self.assertRaisesRegex(ValueError, &quot;duplicate id AC-1&quot;):
+            build_backlog(&quot;Apply a grocery discount.&quot;, repeated)
+
+    def test_backlog_keeps_both_sides_of_the_threshold(self):
+        _, backlog = build_backlog(&quot;Apply a grocery discount.&quot;)
+        criteria = {c.id: c for story in backlog.stories for c in story.acceptance_criteria}
+        self.assertEqual(
+            (criteria[&quot;AC-2&quot;].given, criteria[&quot;AC-2&quot;].then),
+            (&quot;a basket of exactly 30.00 and FRESH5&quot;, &quot;5.00 is taken off&quot;),
+        )
+        self.assertEqual(
+            (criteria[&quot;AC-3&quot;].given, criteria[&quot;AC-3&quot;].then),
+            (&quot;a basket of 29.99 and FRESH5&quot;, &quot;nothing is taken off&quot;),
+        )
+</code></pre>
+<h2 id="watch-the-wrong-handoff-fail">Watch the wrong handoff fail</h2>
+<p>Create <strong>handoff.py</strong> in the same folder. This first version calls both roles and validates their replies, but it gives the analyst the wrong input. Look at the second <code>reply</code> call and predict which assertion will fail.</p>
+<pre><code class="language-python">from pathlib import Path
+
+from scrum_team.checks import check_backlog
+from scrum_team.demo import answer
+from scrum_team.models import Backlog, FeatureBrief
+
+
+def scripted_reply(role, prompt):
+    return answer(role, prompt).model_dump_json()
+
+
+def build_backlog(requirement, reply=scripted_reply):
+    brief = FeatureBrief.model_validate_json(reply(&quot;product_owner&quot;, requirement))
+    backlog = Backlog.model_validate_json(reply(&quot;business_analyst&quot;, requirement))
+    problems = check_backlog(backlog)
+    if problems:
+        raise ValueError(&quot;; &quot;.join(problems))
+    return brief, backlog
+</code></pre>
+<pre><code class="language-sh">python -m unittest -v test_handoff.HandoffTests.test_analyst_receives_the_validated_brief
+</code></pre>
+<p>Expect one failure on <code>self.assertEqual(calls[1][1], brief.model_dump_json())</code>. The analyst received <code>Apply a grocery discount.</code>; the test expected the JSON containing <code>Weekend checkout</code>. If you see an import error, Python hasn’t reached the handoff yet. Check both filenames and your working directory.</p>
+<p>The demo analyst returns a fixed grocery backlog. It could give you the expected discounts even if you sent it the wrong prompt. Capturing the analyst’s input makes that mistake visible.</p>
+<h2 id="pass-the-validated-brief">Pass the validated brief</h2>
+<p>Replace <strong>handoff.py</strong> with the finished file below. The change that fixes the handoff is <code>brief.model_dump_json()</code> in the analyst call. The command-line section lets you inspect the resulting stories and criteria.</p>
+<pre><code class="language-python">from pathlib import Path
+
+from scrum_team.checks import check_backlog
+from scrum_team.demo import answer
+from scrum_team.models import Backlog, FeatureBrief
+
+
+def scripted_reply(role, prompt):
+    return answer(role, prompt).model_dump_json()
+
+
+def build_backlog(requirement, reply=scripted_reply):
+    brief = FeatureBrief.model_validate_json(reply(&quot;product_owner&quot;, requirement))
+    backlog = Backlog.model_validate_json(reply(&quot;business_analyst&quot;, brief.model_dump_json()))
+    problems = check_backlog(backlog)
+    if problems:
+        raise ValueError(&quot;; &quot;.join(problems))
+    return brief, backlog
+
+
+if __name__ == &quot;__main__&quot;:
+    requirement = Path(&quot;examples/promo_code_requirement.txt&quot;).read_text()
+    brief, backlog = build_backlog(requirement)
+    print(f&quot;Brief: {brief.title}&quot;)
+    for story in backlog.stories:
+        print(f&quot;{story.id}: {story.story}&quot;)
+        for criterion in story.acceptance_criteria:
+            print(f&quot;  {criterion.id}: {criterion.given} -&gt; {criterion.then}&quot;)
+</code></pre>
+<pre><code class="language-sh">python -m unittest -v test_handoff &amp;&amp;
+python handoff.py
+</code></pre>
+<p>Expect <strong>four passing tests</strong> and this output from the handoff:</p>
+<pre><code class="language-text">Brief: Promo codes at checkout
+US-1: As a customer I get a discount for a valid code
+  AC-1: a basket of 20.00 and SAVE10 -&gt; 2.00 is taken off
+  AC-2: a basket of exactly 30.00 and FRESH5 -&gt; 5.00 is taken off
+  AC-3: a basket of 29.99 and FRESH5 -&gt; nothing is taken off
+US-2: As a customer I am told when a code is unknown
+  AC-4: a basket of 20.00 and NOPE -&gt; status 422 and 'Unknown promo code: NOPE'
+</code></pre>
+<p>Each check answers a different question. Pydantic checks whether a brief or backlog can be read as the declared type. The project’s backlog check catches duplicate IDs and missing stories or criteria. The boundary test checks what the words actually promise: 5.00 off at exactly 30.00, and nothing off at 29.99. Passing the first two checks alone would not catch a reversed discount rule.</p>
+<h2 id="find-this-handoff-in-the-full-workflow">Find this handoff in the full workflow</h2>
+<p>The helper uses the project’s real types, checks and scripted role replies. In the full <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/workflow.py">workflow.py</a>, <code>ProductOwner.work</code> saves the validated brief in workflow state and writes its JSON artefact. It signals the next step with a <code>Work</code> message. <code>BusinessAnalyst.work</code> loads the brief from state, wraps it as data in the analyst prompt, and asks for a <code>Backlog</code>. That is why you can inspect the same brief on disk after the workflow pauses. The helper passes JSON directly so you can isolate and test that one exchange; it doesn't resume the workflow or save new artefacts.</p>
+<p><strong>Check yourself:</strong> If the analyst’s reply contains four well-formed criteria, which test tells you whether it received the Product Owner’s amended brief? Look for the test that inspects the <em>input to the second call</em>. Looking only at the returned backlog cannot answer that question with scripted replies.</p>
+<h2 id="try-one-change">Try one change</h2>
+<p>In <code>test_missing_field_stops_before_the_analyst</code>, temporarily delete the line <code>del data["open_questions"]</code> so the scripted brief keeps its open questions. Run just that test. The list is now present and the analyst will be called. The <code>with self.assertRaises(ValidationError)</code> assertion should fail because no validation error occurred. Restore the original line and run <code>python -m unittest -v test_handoff</code> to get all four passes back.</p>
+<h2 id="checkpoint-and-recovery">Checkpoint and recovery</h2>
+<p>Compare your two root files with the <a href="https://github.com/vishalkhondre/ai-scrum-team-sk/tree/edf18e149fc00dbcebcd39eeb92271a736f9a8e8/course/checkpoints/02">worked chapter 2 checkpoint</a>. To recover both files without overwriting your practice work, keep the virtual environment active and run this from the root of your practice repository. Choose an unused sibling folder name. This makes a second checkout that can use your already installed dependencies:</p>
+<pre><code class="language-sh">(
+  set -e
+  git fetch origin ch-give-two-roles-a-shared-contract
+  git worktree add --detach ../scrum-handoff-recovery edf18e149fc00dbcebcd39eeb92271a736f9a8e8
+  cd ../scrum-handoff-recovery
+  cp course/checkpoints/02/handoff.py course/checkpoints/02/test_handoff.py .
+  python -m unittest -v test_handoff
+  python handoff.py
+)
+</code></pre>
+<p>Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Keep the original paused scope run for the next chapter. If you joined here, chapter 1’s demo command can create one when you need it.</p>
+<p><strong>Next.</strong> Chapter 3 will let a person approve the scope or send it back for revision.</p>
+<p><a href="index.html#map">Back to the course map</a></p>
+<div class="complete"><button class="btn" type="button" id="mark-complete" aria-pressed="false" data-chapter="02-give-two-roles-a-shared-contract"><span>Mark chapter as complete</span></button></div>
+<nav class="prevnext" aria-label="Chapter navigation"><a class="pn" href="01-stop-before-anyone-writes-code.html"><span><small>Previous · Chapter 1</small>Stop before anyone writes code</span></a><a class="pn" href="index.html#map">Course map</a></nav></article>
+<aside class="onpage" aria-label="On this page"><div class="onpage-inner"><div class="onpage-title">On this page</div><ul><li><a href="#open-your-practice-checkout">Open your practice checkout</a></li><li><a href="#decide-what-each-role-receives">Decide what each role receives</a></li><li><a href="#write-the-tests-first">Write the tests first</a></li><li><a href="#watch-the-wrong-handoff-fail">Watch the wrong handoff fail</a></li><li><a href="#pass-the-validated-brief">Pass the validated brief</a></li><li><a href="#find-this-handoff-in-the-full-workflow">Find this handoff in the full workflow</a></li><li><a href="#try-one-change">Try one change</a></li><li><a href="#checkpoint-and-recovery">Checkpoint and recovery</a></li></ul></div></aside>
+</div></main>
+<footer class="footer"><div class="footer-inner"><p class="footer-small"><b>Build an AI Scrum Team, Test-First</b> · Vishal Khondre</p>
+<label>Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></footer>
+<script src="assets/app.js"></script><script src="assets/course.js"></script></body></html>
