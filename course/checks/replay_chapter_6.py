@@ -1,6 +1,5 @@
 """Verify real Docker release evidence and two independent human decisions."""
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -40,8 +39,9 @@ runpy.run_module('scrum_team',run_name='__main__')
     result = subprocess.run([sys.executable, "-B", "-c", guard, *args],
                             cwd=folder, env={"PATH": "", "HOME": str(folder), "LOGNAME": REVIEWER},
                             capture_output=True, text=True, timeout=90)
-    if result.returncode != status or expected not in result.stdout:
-        raise RuntimeError(result.stdout + result.stderr)
+    output = result.stdout + result.stderr
+    if result.returncode != status or expected not in output:
+        raise RuntimeError(output)
 
 
 def snapshot(run):

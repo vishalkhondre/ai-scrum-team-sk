@@ -187,6 +187,6 @@ python -m scrum_team --output "$repair/runs" continue "$run_id"
 
 Expect the release question again. This command redisplays the pending decision. To see the first failure once more, open `"$repair/rounds/1/pytest.log"`. To repeat the whole exercise, start a new lab from the capture block.
 
-**Next.** In chapter 6 you’ll read the reviewer’s findings alongside the test evidence and decide whether to release.
+**Next.** In [chapter 6](06-decide-whether-to-release.md) you’ll read the reviewer’s findings alongside the test evidence and decide whether to release.
 
 [Back to the course map](../README.md)

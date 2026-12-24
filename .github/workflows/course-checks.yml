@@ -41,3 +41,5 @@ jobs:
           CHROMIUM="$(command -v google-chrome)" python course/checks/check_reading_site.py "$RUNNER_TEMP/course-site"
       - name: Follow both chapter 5 learner routes in Docker
         run: python course/checks/learner_chapter_5.py "$RUNNER_TEMP/course-site"
+      - name: Follow the final chapter from a fresh clone and the chapter 5 run
+        run: python course/checks/learner_chapter_6.py "$RUNNER_TEMP/course-site"

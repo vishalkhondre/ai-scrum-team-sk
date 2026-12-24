@@ -7,6 +7,6 @@ Follow a grocery promo-code requirement through a team built with Microsoft Agen
 3. [Put a person in charge of scope](chapters/03-put-a-person-in-charge-of-scope.md)
 4. [Write the tests before the feature](chapters/04-write-the-tests-before-the-feature.md)
 5. [Let a failing test send the work back](chapters/05-let-a-failing-test-send-the-work-back.md)
-6. Decide whether to release · planned
+6. [Decide whether to release](chapters/06-decide-whether-to-release.md)
 
 [Read on GitHub Pages](https://vishalkhondre.github.io/ai-scrum-team-sk/)

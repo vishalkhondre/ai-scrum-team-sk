@@ -58,7 +58,7 @@ def verify_rounds(lab, previous=None):
     print("Verified both real Docker results, unchanged tests, and the boundary repair.", flush=True)
 
 
-def replay(site, route):
+def replay(site, route, follow_up=None):
     page, = site.glob("05-*.html")
     blocks = [source for _, source in code_blocks(page)]
     steps = ["set -euo pipefail"]
@@ -110,8 +110,11 @@ source .venv/bin/activate""",
             assert expected in proc.stdout, expected
         assert proc.stdout.count("Your decision: release") >= 2
         prior = Path((folder / "qa").read_text().strip()) if route == "continuing" else None
-        verify_rounds(Path((folder / "lab").read_text().strip()), prior)
+        lab = Path((folder / "lab").read_text().strip())
+        verify_rounds(lab, prior)
         print(f"Verified {route} learner route including recovery.", flush=True)
+        if follow_up is not None:
+            follow_up(lab, folder, env)
 
 
 if __name__ == "__main__":
