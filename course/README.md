@@ -3,7 +3,7 @@
 Follow a grocery promo-code requirement through a team built with Microsoft Agent Framework. The scripted path needs no model account. Python runs the workflow. A person decides whether to approve scope and release.
 
 1. [Stop before anyone writes code](chapters/01-stop-before-anyone-writes-code.md)
-2. Give two roles a shared contract · planned
+2. [Give two roles a shared contract](chapters/02-give-two-roles-a-shared-contract.md)
 3. Put a person in charge of scope · planned
 4. Write the tests before the feature · planned
 5. Let a failing test send the work back · planned

@@ -122,6 +122,6 @@ It should display the same scope decision. Re-run the check above: no architect,
 
 [Worked project at the fixed revision](https://github.com/vishalkhondre/ai-scrum-team-sk/tree/68e23045a24904dd4e96a7d11312eb9561120c14) · [Scripted role replies](https://github.com/vishalkhondre/ai-scrum-team-sk/blob/68e23045a24904dd4e96a7d11312eb9561120c14/scrum_team/demo.py)
 
-**Next:** Chapter 2 will build the contract between the two roles you just observed.
+**Next:** [Chapter 2](02-give-two-roles-a-shared-contract.md) builds the contract between the two roles you just observed.
 
 [Back to the course map](../README.md)
