@@ -1,7 +1,7 @@
 name: Verify the Scrum Team course
 on:
   push:
-    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4, course/chapter-5]
+    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4, course/chapter-5, course/chapter-6]
     paths: ['course/**', '.github/workflows/course-checks.yml']
   workflow_dispatch:
 permissions:
@@ -25,6 +25,8 @@ jobs:
         run: docker build -t scrum-team-sandbox sandbox
       - name: Verify the 30.00 failure and repair in Docker
         run: '"$RUNNER_TEMP/scrum-venv/bin/python" course/checks/replay_chapter_5.py'
+      - name: Verify approval and stop at release in Docker
+        run: '"$RUNNER_TEMP/scrum-venv/bin/python" course/checks/replay_chapter_6.py'
       - name: Replay the earlier chapters offline
         run: |
           mkdir "$RUNNER_TEMP/scrum-home"
