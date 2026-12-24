@@ -1,7 +1,7 @@
 name: Verify the Scrum Team course
 on:
   push:
-    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4, course/chapter-5, course/chapter-6]
+    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4, course/chapter-5, course/chapter-6, course/final-review]
     paths: ['course/**', '.github/workflows/course-checks.yml']
   workflow_dispatch:
 permissions:
@@ -43,3 +43,5 @@ jobs:
         run: python course/checks/learner_chapter_5.py "$RUNNER_TEMP/course-site"
       - name: Follow the final chapter from a fresh clone and the chapter 5 run
         run: python course/checks/learner_chapter_6.py "$RUNNER_TEMP/course-site"
+      - name: Follow all six chapters in one checkout without a model key
+        run: python course/checks/learner_course.py "$RUNNER_TEMP/course-site"

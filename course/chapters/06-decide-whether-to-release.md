@@ -111,16 +111,16 @@ For FRESH5 the final code uses `>= 3000`, with money expressed in cents. The fou
 
 ## Check that approval is still missing
 
-Fetch the [worked chapter 6 checkpoint](https://github.com/vishalkhondre/ai-scrum-team-sk/tree/252200f5017444db42879d4632c65fd3b437c071/course/checkpoints/06). Its checker reads the saved files for the worked path: one scope approval, two test rounds and a straight decision at release. It matches the two Docker results with the event log, compares the test files, checks the backlog links and looks for a release decision.
+Fetch the [worked chapter 6 checkpoint](https://github.com/vishalkhondre/ai-scrum-team-sk/tree/0a02b0f9d02aabc4008bb28d7f34502cfd14e990/course/checkpoints/06). Its checker reads the saved files for the worked path: one scope approval, two test rounds and a straight decision at release. It matches the two Docker results with the event log, compares the current source and tests with the files that passed in round two, checks the backlog links and looks for a release decision.
 
 ```sh
-git fetch origin ch-decide-whether-to-release &&
+git fetch origin ch-decide-whether-to-release-reviewed &&
 receipt_dir=$(mktemp -d "$repair/release-check.XXXXXX") &&
-git show 252200f5017444db42879d4632c65fd3b437c071:course/checkpoints/06/release_record.py > "$receipt_dir/release_record.py" &&
+git show 0a02b0f9d02aabc4008bb28d7f34502cfd14e990:course/checkpoints/06/release_record.py > "$receipt_dir/release_record.py" &&
 python "$receipt_dir/release_record.py" "$run_dir" --expect released
 ```
 
-This check **should fail** with `Release has not been recorded. Status: waiting.` Four passing tests and a clean review still leave the record one decision short. If you see a different error, check that `run_dir` and `repair` refer to the same chapter 5 lab and that both round folders exist.
+This check **should fail** with `Release has not been recorded. Status: waiting.` Four passing tests and a clean review still leave the record one decision short. If the checker reports that the final feature differs, someone has changed the files since Docker tested them. Keep the run waiting and test the version you intend to release. For a missing file, check that `run_dir` and `repair` refer to the same chapter 5 lab and that both round folders exist.
 
 ## Choose what happens next
 

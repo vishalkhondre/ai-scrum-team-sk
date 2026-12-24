@@ -68,7 +68,9 @@ def reply(role, prompt):
         obj = obj.model_copy(update={'title':'Return chilled items'})
     return obj.model_dump_json()
 brief, backlog = build_backlog('Brief for returns', reply=reply)
-assert calls == [('product_owner','Brief for returns'), ('business_analyst',brief.model_dump_json())]
+assert calls[0] == ('product_owner', 'Brief for returns')
+assert [role for role, _ in calls] == ['product_owner', 'business_analyst']
+assert json.loads(calls[1][1]) == brief.model_dump(mode='json')
 assert brief.title == 'Return chilled items'
 criteria = [c for story in backlog.stories for c in story.acceptance_criteria]
 assert [(c.id,c.given,c.then) for c in criteria] == [

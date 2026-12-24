@@ -19,11 +19,11 @@ def code_blocks(page):
     ]
 
 
-def previous_chapter(site):
+def previous_chapter(site, setup=None):
     page, = site.glob("04-*.html")
     blocks = code_blocks(page)
     # Use the same starting repo, real QA artefacts and completed exercise a learner has.
-    steps = [blocks[0][1], blocks[1][1], blocks[2][1]]
+    steps = ([blocks[0][1]] if setup is None else setup) + [blocks[1][1], blocks[2][1]]
     for index in (3, 4):
         steps += ["set +e", blocks[index][1], "status=$?\nset -e\ntest \"$status\" -eq 1"]
     steps += [
@@ -58,12 +58,12 @@ def verify_rounds(lab, previous=None):
     print("Verified both real Docker results, unchanged tests, and the boundary repair.", flush=True)
 
 
-def replay(site, route, follow_up=None):
+def replay(site, route, follow_up=None, setup=None):
     page, = site.glob("05-*.html")
     blocks = [source for _, source in code_blocks(page)]
     steps = ["set -euo pipefail"]
     if route == "continuing":
-        steps += previous_chapter(site) + ["source .venv/bin/activate"]
+        steps += previous_chapter(site, setup) + ["source .venv/bin/activate"]
     else:
         steps.append(blocks[0])
     steps += blocks[1:3]

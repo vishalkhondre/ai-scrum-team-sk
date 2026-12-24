@@ -8,7 +8,7 @@ In chapter 1 you saw two files appear before the team paused. Here you’ll buil
 
 ## Open your practice checkout
 
-**Continuing from chapter 1?** Open your `scrum-scope-practice` repository in Bash and activate its environment with `source .venv/bin/activate`. Keep your paused run for chapter 3. The exercise creates two files in the repository root and leaves the run folder alone.
+**Continuing from chapter 1?** Open your `scrum-scope-practice` repository in Bash and activate its environment with `source .venv/bin/activate`. Keep your paused run as a record of the original scope. Chapter 3 creates a separate practice run. The exercise creates two files in the repository root and leaves the run folder alone.
 
 **Joining here?** From a parent directory, run this block with an unused folder name. Use Git, Bash and Python 3.12 (on Windows, use WSL). Setup downloads the project and its locked packages. The handoff itself runs without Docker, a model key or a model service.
 
@@ -65,7 +65,11 @@ class HandoffTests(unittest.TestCase):
         brief, _ = build_backlog("Apply a grocery discount.", record)
         self.assertEqual([role for role, _ in calls], ["product_owner", "business_analyst"])
         self.assertEqual(calls[0][1], "Apply a grocery discount.")
-        self.assertEqual(calls[1][1], brief.model_dump_json())
+        try:
+            received = json.loads(calls[1][1])
+        except json.JSONDecodeError:
+            self.fail(f"The analyst received {calls[1][1]!r} instead of a JSON brief.")
+        self.assertEqual(received, brief.model_dump(mode="json"))
         self.assertEqual(brief.title, "Weekend checkout")
 
     def test_missing_field_stops_before_the_analyst(self):
@@ -136,7 +140,7 @@ def build_backlog(requirement, reply=scripted_reply):
 python -m unittest -v test_handoff.HandoffTests.test_analyst_receives_the_validated_brief
 ```
 
-Expect one failure on `self.assertEqual(calls[1][1], brief.model_dump_json())`. The analyst received `Apply a grocery discount.`; the test expected the JSON containing `Weekend checkout`. If you see an import error, Python hasn’t reached the handoff yet. Check both filenames and your working directory.
+Expect one failure: `The analyst received 'Apply a grocery discount.' instead of a JSON brief.` The test reads the fields of the brief so spaces or key order in the JSON do not affect the result. If you see an import error, Python hasn’t reached the handoff yet. Check both filenames and your working directory.
 
 The demo analyst returns a fixed grocery backlog. It could give you the expected discounts even if you sent it the wrong prompt. Capturing the analyst’s input makes that mistake visible.
 
@@ -206,13 +210,13 @@ In `test_missing_field_stops_before_the_analyst`, temporarily delete the line `d
 
 ## Checkpoint and recovery
 
-Compare your two root files with the [worked chapter 2 checkpoint](https://github.com/vishalkhondre/ai-scrum-team-sk/tree/edf18e149fc00dbcebcd39eeb92271a736f9a8e8/course/checkpoints/02). To recover both files without overwriting your practice work, keep the virtual environment active and run this from the root of your practice repository. Choose an unused sibling folder name. This makes a second checkout that can use your already installed dependencies:
+Compare your two root files with the [worked chapter 2 checkpoint](https://github.com/vishalkhondre/ai-scrum-team-sk/tree/5100fe7ae6649ad052677b8dba9286aa27712132/course/checkpoints/02). To recover both files without overwriting your practice work, keep the virtual environment active and run this from the root of your practice repository. Choose an unused sibling folder name. This makes a second checkout that can use your already installed dependencies:
 
 ```sh
 (
   set -e
-  git fetch origin ch-give-two-roles-a-shared-contract
-  git worktree add --detach ../scrum-handoff-recovery edf18e149fc00dbcebcd39eeb92271a736f9a8e8
+  git fetch origin ch-give-two-roles-a-shared-contract-reviewed
+  git worktree add --detach ../scrum-handoff-recovery 5100fe7ae6649ad052677b8dba9286aa27712132
   cd ../scrum-handoff-recovery
   cp course/checkpoints/02/handoff.py course/checkpoints/02/test_handoff.py .
   python -m unittest -v test_handoff
@@ -220,7 +224,7 @@ Compare your two root files with the [worked chapter 2 checkpoint](https://githu
 )
 ```
 
-Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Keep the original paused scope run for the next chapter. If you joined here, chapter 1’s demo command can create one when you need it.
+Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Chapter 3 starts its own scope run in this same repository. You can continue there from either starting point.
 
 **Next.** [Chapter 3](03-put-a-person-in-charge-of-scope.md) lets a person approve the scope or send it back for revision.
 

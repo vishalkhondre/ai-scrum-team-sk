@@ -81,7 +81,7 @@ def home(chapters):
 <p class="lede">Take a grocery discount from a written requirement to a tested feature. Inspect what each role produces, then decide whether the team is ready to build or release.</p>
 <div class="hero-actions"><a class="btn primary" href="{chapters[0][2].stem}.html">Start with chapter 1</a><a class="btn" href="#map">Explore the course map</a></div>
 <div class="stats"><div class="stat"><b>{ready} of {len(chapters)}</b><span>chapters available</span></div><div class="stat"><b id="done-count">0</b><span>chapters completed in this browser</span></div></div></section>
-<section id="map" class="section"><div class="section-head"><h2>The course map</h2><p>Start with Git, Bash and Python 3.12. Chapter 1 runs to the first human decision without Docker or a model key. Setup downloads the project and its dependencies.</p></div>
+<section id="map" class="section"><div class="section-head"><h2>The course map</h2><p>Use one checkout with Git, Bash and Python 3.12 throughout. Chapters 1–4 run without Docker. For chapters 5–6, use Docker with Linux containers. Setup downloads the project and dependencies. All six chapters use scripted roles and need no model key.</p></div>
 <div id="chapters">{''.join(bands)}</div></section></div></main>''')
 
 
