@@ -169,6 +169,6 @@ python -m unittest -v test_scope_approval_recovered
 
 Expect one passing test.
 
-**Next.** In chapter 4, you’ll follow the architect and QA and trace each acceptance criterion to a test.
+**Next.** In [chapter 4](04-write-the-tests-before-the-feature.md), you’ll follow the architect and QA and trace each acceptance criterion to a test.
 
 [Back to the course map](../README.md)
