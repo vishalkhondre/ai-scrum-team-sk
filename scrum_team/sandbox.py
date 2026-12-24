@@ -8,7 +8,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 IMAGE = "scrum-team-sandbox"
@@ -28,6 +28,7 @@ class TestResult:
     failed: int
     skipped: int
     log: str
+    passed_tests: set[str] = field(default_factory=set)  # function names, without parameters
 
     @property
     def ok(self) -> bool:
@@ -37,8 +38,12 @@ class TestResult:
 Runner = Callable[[Path], TestResult]
 
 
-def _parse(xml: str, log: str) -> TestResult:
-    """Trust the report, not the exit code: `os._exit(0)` in generated code exits 0 with no report."""
+def _parse(xml: str, log: str, exit_code: int) -> TestResult:
+    """A pass needs both a clean report and exit code 0; either one alone is easy to get by accident.
+
+    This is not proof against hostile code: tests import it into the pytest process, so it could
+    forge both. The code reviewer and the person at the release gate are the check for that.
+    """
     log = log[-MAX_LOG:]
     try:
         suites = list(ET.fromstring(xml.strip()).iter("testsuite"))
@@ -50,7 +55,15 @@ def _parse(xml: str, log: str) -> TestResult:
     )
     if total == 0:
         return TestResult(0, 1, 0, log + "\n[no tests were collected]")
-    return TestResult(max(total - bad - skipped, 0), bad, skipped, log)
+    if exit_code and not bad:
+        return TestResult(0, 1, skipped, log + f"\n[the report is clean but pytest exited with {exit_code}]")
+    names = {
+        c.get("name", "").split("[")[0]
+        for s in suites
+        for c in s.iter("testcase")
+        if not {child.tag for child in c} & {"failure", "error", "skipped"}
+    }
+    return TestResult(max(total - bad - skipped, 0), bad, skipped, log, names)
 
 
 def docker_runner(timeout: int = 120) -> Runner:
@@ -59,8 +72,8 @@ def docker_runner(timeout: int = 120) -> Runner:
     def run(workspace: Path) -> TestResult:
         name, mark = f"scrum-{secrets.token_hex(6)}", secrets.token_hex(16)
         script = (
-            f"timeout -k 5 {timeout} {PYTEST} --junitxml=/tmp/report.xml > /tmp/log 2>&1; "
-            f"tail -c {MAX_LOG} /tmp/log; echo; echo {mark}; head -c 5000000 /tmp/report.xml"
+            f"timeout -k 5 {timeout} {PYTEST} --junitxml=/tmp/report.xml > /tmp/log 2>&1; code=$?; "
+            f"tail -c {MAX_LOG} /tmp/log; echo; echo {mark} $code; head -c 5000000 /tmp/report.xml"
         )
         cmd = [
             "docker", "run", "--rm", "--name", name, "--network", "none", "--read-only",
@@ -83,8 +96,10 @@ def docker_runner(timeout: int = 120) -> Runner:
                     f"`docker build -t {IMAGE} sandbox`?\n{p.stderr.strip()[-600:]}"
                 )
             return TestResult(0, 1, 0, "[the sandbox was killed, probably out of memory]")
-        log, xml = p.stdout.split(mark, 1)
-        return _parse(xml, log)
+        log, rest = p.stdout.split(mark, 1)
+        code, _, xml = rest.partition("\n")
+        code = code.strip()
+        return _parse(xml, log, int(code) if code.isdecimal() else 1)
 
     return run
 
@@ -112,6 +127,6 @@ def local_runner(timeout: int = 120) -> Runner:
                     p.wait()
                     return TestResult(0, 1, 0, f"[timed out after {timeout}s]")
             xml = report.read_text(errors="replace") if report.exists() else ""
-            return _parse(xml, log.read_text(errors="replace"))
+            return _parse(xml, log.read_text(errors="replace"), p.returncode)
 
     return run

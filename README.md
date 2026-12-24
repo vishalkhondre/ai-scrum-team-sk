@@ -22,7 +22,7 @@ flowchart LR
 How it works:
 
 - **Code decides the order, agents do the thinking.** The process is a workflow graph, not a group chat. Agents hand over typed artefacts.
-- **Tests come first and the developer cannot change them.** Every acceptance criterion must be linked to a real test.
+- **Tests come first and the developer cannot change them.** Every acceptance criterion must be linked to a test that ran and passed.
 - **Tests are run, not judged by a model.** The release gate only opens when they pass and the review has no blockers.
 - **Rework is limited.** After 3 failed rounds (`--max-rework`) the team asks you for help.
 - **Runs can wait.** Each pause is saved, so you can approve days later or continue after a crash.
@@ -44,9 +44,11 @@ python -m scrum_team decide <run-id> approve
 python -m scrum_team decide <run-id> revise -m "Codes must be case-insensitive"
 ```
 
+See [examples/delivery_slots](examples/delivery_slots) for the output of a full run with real language models.
+
 ### Use a real model
 
-Copy `.env.example` to `.env`, fill it in and drop `--demo`. The model must support structured outputs. `SCRUM_MODEL_<ROLE>` gives one role its own model, for example a stronger one for `REVIEWER`. `--token-budget` (default 500,000) caps a run; after raising it, use `python -m scrum_team continue <run-id> --token-budget 800000`.
+Copy `.env.example` to `.env`, fill it in and drop `--demo`. The model must support structured outputs. `SCRUM_MODEL_<ROLE>` gives one role its own model, for example a stronger one for `REVIEWER`. `--token-budget` (default 500,000) caps a run, and is checked before each model call; after raising it, use `python -m scrum_team continue <run-id> --token-budget 800000`.
 
 ### What you get
 
@@ -65,7 +67,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces.
 
 - It builds new, small Python features (standard library and FastAPI). It does not edit an existing codebase or open pull requests.
 - Generated code runs without network access. `--sandbox local` skips Docker, but then that code runs directly on your machine.
-- Passing tests show the code meets the tests. Read the code before you use it.
+- Passing tests are evidence, not proof. The tests import the generated code, so deliberately hostile code could fake a pass. Read the code before you approve a release.
 - Keep the version pins. `agent-framework` 1.26.1 and 1.26.2 on PyPI were [malicious](https://github.com/advisories/GHSA-764m-3ppc-5m73).
 
 Run this project's tests with `python -m pytest tests`.

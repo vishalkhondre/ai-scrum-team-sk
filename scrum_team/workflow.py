@@ -16,6 +16,7 @@ out, the team stops and asks a human instead of looping.
 
 import asyncio
 import json
+import secrets
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -68,7 +69,8 @@ def _data(name: str, value: Any) -> str:
     if isinstance(value, BaseModel):
         value = value.model_dump()
     text = value if isinstance(value, str) else json.dumps(value, indent=1, ensure_ascii=False)
-    return f'<data name="{name}">\n{text}\n</data>'
+    tag = f"data-{secrets.token_hex(4)}"  # unguessable, so the content cannot close its own block
+    return f'<{tag} name="{name}">\n{text}\n</{tag}>'
 
 
 class Step(Executor):
@@ -96,13 +98,14 @@ class Step(Executor):
         prompt = "\n\n".join(p for p in parts if p)
         problems: list[str] = []
         for _ in range(1 + MAX_FORMAT_RETRIES):
-            used = ctx.get_state("tokens", 0)
+            used = self.ws.tokens_used()
             if used >= self.token_budget:
-                raise BudgetExceeded(f"{used} tokens used, budget is {self.token_budget}")
+                raise BudgetExceeded(
+                    f"{used} tokens used, budget is {self.token_budget}. Raise it with: continue --token-budget N"
+                )
             retry = "Your last answer was rejected. Fix every problem:\n- " + "\n- ".join(problems) if problems else ""
             response = await self.agent.run(f"{prompt}\n\n{retry}".strip(), options={"response_format": model})
             tokens = (response.usage_details or {}).get("total_token_count") or 0
-            ctx.set_state("tokens", used + tokens)
             try:
                 value = response.value
                 problems = check(value) if value is not None else ["no structured output returned"]
@@ -208,6 +211,14 @@ class RunTests(Step):
         self.ws.log("tests", passed=result.passed, failed=result.failed, skipped=result.skipped)
         summary = f"{result.passed} passed, {result.failed} failed, {result.skipped} skipped"
         ctx.set_state("test_summary", summary)
+        never_ran = {t for link in suite.coverage for t in link.test_functions} - result.passed_tests
+        if result.ok and never_ran:  # the developer cannot fix this
+            problem = f"All tests that ran passed, but these linked tests never ran: {', '.join(sorted(never_ran))}"
+            ctx.set_state("last_problem", problem)
+            await ctx.send_message(
+                ApprovalRequest("help_needed", problem, ["fix-tests", "stop"]), target_id="release_gate"
+            )
+            return
         if result.ok:
             await ctx.send_message(Work(), target_id="reviewer")
             return
@@ -254,7 +265,11 @@ class Reviewer(Step):
             await rework(ctx, self.max_rework, f"Tests pass, but the review found blockers:\n{text}")
             return
         minor = "".join(f"\n- {f.file}: {f.comment}" for f in review.findings) or " none"
-        summary = f"Tests: {ctx.get_state('test_summary')}\nReview: {review.summary}\nMinor findings:{minor}"
+        risks = "".join(f"\n- {r}" for r in self.load(ctx, Design).risks) or " none"
+        summary = (
+            f"Tests: {ctx.get_state('test_summary')}\nReview: {review.summary}\n"
+            f"Minor findings:{minor}\nKnown risks from the design:{risks}"
+        )
         await ctx.send_message(
             ApprovalRequest("release", summary, ["approve", "revise", "fix-tests", "stop"]),
             target_id="release_gate",
@@ -268,6 +283,10 @@ class Gate(Step):
         if decision.action not in request.allowed:
             raise ValueError(f"{decision.action!r} is not allowed here, choose from {request.allowed}")
         self.ws.log("decision", gate=request.gate, **vars(decision))
+
+    async def finish(self, ctx: WorkflowContext[Any, Outcome], status: str, reason: str = "") -> None:
+        ctx.set_state("outcome", [status, reason])  # recoverable if we crash before run.json is saved
+        await ctx.yield_output(Outcome(status, reason))
 
 
 class ScopeGate(Gate):
@@ -297,7 +316,7 @@ class ScopeGate(Gate):
             case "revise":
                 await ctx.send_message(Work(decision.comment), target_id="product_owner")
             case _:
-                await ctx.yield_output(Outcome("stopped", decision.comment or "stopped at the scope gate"))
+                await self.finish(ctx, "stopped", decision.comment or "stopped at the scope gate")
 
 
 class ReleaseGate(Gate):
@@ -315,13 +334,13 @@ class ReleaseGate(Gate):
         feedback = f"{decision.comment}\n\n{problem}".strip()
         match decision.action:
             case "approve":
-                await ctx.yield_output(Outcome("released"))
+                await self.finish(ctx, "released")
             case "revise":
                 await ctx.send_message(Work(feedback), target_id="developer")
             case "fix-tests":
                 await ctx.send_message(Work(feedback), target_id="qa")
             case _:
-                await ctx.yield_output(Outcome("stopped", decision.comment or f"stopped at {request.gate}"))
+                await self.finish(ctx, "stopped", decision.comment or f"stopped at {request.gate}")
 
 
 def build_workflow(
@@ -343,7 +362,11 @@ def build_workflow(
     release = ReleaseGate("release_gate", ws)
     return (
         WorkflowBuilder(
-            name=WORKFLOW_NAME, start_executor=po, checkpoint_storage=storage, output_from=[scope, release]
+            name=WORKFLOW_NAME,
+            start_executor=po,
+            checkpoint_storage=storage,
+            output_from=[scope, release],
+            max_iterations=1_000_000,  # counts across pauses; the rework and token limits bound the loops
         )
         .add_edge(po, ba)
         .add_edge(ba, scope)

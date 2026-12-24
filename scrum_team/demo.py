@@ -24,6 +24,8 @@ from .models import (
     UserStory,
 )
 
+USAGE = 0  # tokens reported per call
+
 PROMO = '''"""Promo code rules. Amounts are in cents, so no rounding surprises from floats."""
 
 
@@ -166,6 +168,10 @@ class DemoClient(FunctionInvocationLayer, BaseChatClient):
     ) -> Awaitable[ChatResponse]:
         async def respond() -> ChatResponse:
             text = answer(self.role, messages[-1].text).model_dump_json()
-            return ChatResponse(messages=Message("assistant", [text]), response_format=options.get("response_format"))
+            return ChatResponse(
+                messages=Message("assistant", [text]),
+                usage_details={"total_token_count": USAGE},
+                response_format=options.get("response_format"),
+            )
 
         return respond()

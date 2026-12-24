@@ -12,12 +12,16 @@ import getpass
 import json
 import logging
 import os
+import shlex
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from agent_framework import FileCheckpointStorage
+from agent_framework.exceptions import AgentFrameworkException
 from dotenv import load_dotenv
 
 from .config import ConfigError, client_for
@@ -28,12 +32,13 @@ from .sandbox import SandboxError, docker_runner, local_runner
 from .workflow import WORKFLOW_NAME, BadOutput, BudgetExceeded, build_workflow
 from .workspace import Workspace
 
+OUTPUT = Path("output")
 SETTINGS = ("demo", "sandbox", "max_rework", "token_budget")
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="scrum_team", description=__doc__.splitlines()[0])
-    p.add_argument("--output", type=Path, default=Path("output"), help="folder that holds all runs")
+    p.add_argument("--output", type=Path, default=OUTPUT, help="folder that holds all runs")
     sub = p.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="start a run from a requirement file")
@@ -55,11 +60,44 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def printable(text: str) -> str:
+    """Model text must not be able to redraw the terminal at an approval prompt."""
+    return "".join(c for c in text if c in "\n\t" or c.isprintable())
+
+
+def command(ws: Workspace, verb: str, *args: str) -> str:
+    where = [] if ws.root.parent == OUTPUT else ["--output", str(ws.root.parent)]
+    return shlex.join(["python", "-m", "scrum_team", *where, verb, ws.root.name, *args])
+
+
+@contextmanager
+def locked(ws: Workspace) -> Iterator[bool]:
+    """One process per run. The OS drops the lock if the process dies."""
+    with (ws.root / "lock").open("a+") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+        else:
+            yield True
+
+
 def enable_tracing() -> None:
     if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT") or os.getenv("ENABLE_CONSOLE_EXPORTERS"):
         from agent_framework.observability import configure_otel_providers
 
         configure_otel_providers(service_name="scrum-team")
+
+
+class WorkflowStalled(Exception):
+    pass
 
 
 async def advance(ws: Workspace, run: dict[str, Any], **kwargs: Any) -> int:
@@ -90,11 +128,16 @@ async def advance(ws: Workspace, run: dict[str, Any], **kwargs: Any) -> int:
         elif event.type == "output":
             outcome = event.data
 
+    if not outcome and not run["pending"]:  # nothing left to do: it finished, but we crashed before saving that
+        latest = await storage.get_latest(workflow_name=WORKFLOW_NAME)
+        outcome = Outcome(*latest.state["outcome"]) if latest and "outcome" in latest.state else None
+        if not outcome:
+            raise WorkflowStalled("The workflow ended without a result.")
     run["status"] = outcome.status if outcome else "waiting"
-    save(ws, run)
+    ws.save_run(run)
     if outcome:
         ws.log("finished", status=outcome.status, reason=outcome.reason)
-        print(f"\nRun {ws.root.name}: {outcome.status}. {outcome.reason}".rstrip())
+        print(f"\nRun {ws.root.name}: {outcome.status}. {printable(outcome.reason)}".rstrip())
         print(f"Code and tests: {ws.code_dir}")
     else:
         show_pending(ws, run)
@@ -109,27 +152,27 @@ async def still_pending(ws: Workspace, pending: dict[str, Any] | None) -> dict[s
 
 def show_pending(ws: Workspace, run: dict[str, Any]) -> None:
     pending = run["pending"]
-    print(f"\n=== Your decision: {pending['gate']} ===\n{pending['summary']}\n")
+    print(f"\n=== Your decision: {pending['gate']} ===\n{printable(pending['summary'])}\n")
     print(f"Files: {ws.root}\nAnswer with one of {', '.join(pending['allowed'])}, for example:")
-    print(f"  python -m scrum_team decide {ws.root.name} {pending['allowed'][0]}")
-
-
-def save(ws: Workspace, run: dict[str, Any]) -> None:
-    (ws.root / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
+    example = pending["allowed"][0]
+    message = [] if example in ("approve", "stop") else ["-m", "what to change"]
+    print(f"  {command(ws, 'decide', example, *message)}")
 
 
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     args = parse_args(argv)
-    kwargs: dict[str, Any] = {}
+    requirement = ""
     if args.command == "run":
-        requirement = args.requirement.read_text(encoding="utf-8").strip()
+        try:
+            requirement = args.requirement.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"Cannot read {args.requirement}: {e}", file=sys.stderr)
+            return 1
         if not requirement:
             print(f"{args.requirement} is empty.", file=sys.stderr)
             return 1
         ws = Workspace(args.output / datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f"))
-        run = {k: getattr(args, k) for k in SETTINGS} | {"status": "running", "pending": None}
-        kwargs["message"] = requirement
         print(f"Run {ws.root.name}")
     else:
         root = args.output / args.run_id
@@ -137,8 +180,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"No run {args.run_id} in {args.output}.", file=sys.stderr)
             return 1
         ws = Workspace(root)
-        run = json.loads((root / "run.json").read_text(encoding="utf-8"))
+    with locked(ws) as mine:
+        if not mine:
+            print("Another process is working on this run.", file=sys.stderr)
+            return 1
+        return execute(args, ws, requirement)
+
+
+def execute(args: argparse.Namespace, ws: Workspace, requirement: str) -> int:
+    kwargs: dict[str, Any] = {}
+    message = ""
+    if args.command == "run":
+        run = {k: getattr(args, k) for k in SETTINGS} | {"status": "running", "pending": None}
+        kwargs["message"] = requirement
+    else:
+        run = json.loads((ws.root / "run.json").read_text(encoding="utf-8"))
         pending = run["pending"] = asyncio.run(still_pending(ws, run["pending"]))
+        if args.command == "continue" and args.token_budget:
+            run["token_budget"] = args.token_budget
+            ws.save_run(run)
         if args.command == "decide":
             if not pending:
                 print(f"This run is not waiting for a decision (status: {run['status']}).", file=sys.stderr)
@@ -149,31 +209,34 @@ def main(argv: list[str] | None = None) -> int:
             if args.action in ("revise", "fix-tests") and not args.message:
                 print("Say what to change with -m.", file=sys.stderr)
                 return 1
-            kwargs["responses"] = {pending["id"]: Decision(args.action, args.message, getpass.getuser())}
+            message = args.message.encode("utf-8", "replace").decode("utf-8")
+            kwargs["responses"] = {pending["id"]: Decision(args.action, message, getpass.getuser())}
         elif pending:
             show_pending(ws, run)
             return 0
         elif run["status"] in ("released", "stopped"):
             print(f"This run already finished: {run['status']}.")
             return 0
-        elif args.token_budget:
-            run["token_budget"] = args.token_budget
 
     asked = run["pending"]
     if run["sandbox"] == "local":
         print("Warning: --sandbox local runs generated code on this machine without isolation.")
     try:
         enable_tracing()
-        save(ws, run | {"status": "running"})
+        ws.save_run(run | {"status": "running"})
         return asyncio.run(advance(ws, run, **kwargs))
-    except (ConfigError, SandboxError, BudgetExceeded, BadOutput) as e:
+    except (ConfigError, SandboxError, BudgetExceeded, BadOutput, WorkflowStalled,
+            AgentFrameworkException, OSError) as e:  # fmt: skip
         # If the failure came before the next checkpoint, the gate is still open and can be answered again.
         run |= {"status": "failed", "pending": asyncio.run(still_pending(ws, asked))}
-        save(ws, run)
+        ws.save_run(run)
         ws.log("error", type=type(e).__name__, message=str(e))
-        print(f"\n{type(e).__name__}: {e}", file=sys.stderr)
-        again = "decide" if run["pending"] else "continue"
-        print(f"Fix the cause, then: python -m scrum_team {again} {ws.root.name}", file=sys.stderr)
+        print(f"\n{type(e).__name__}: {printable(str(e))}", file=sys.stderr)
+        if run["pending"]:
+            again = command(ws, "decide", args.action, *(["-m", message] if message else []))
+        else:
+            again = command(ws, "continue")
+        print(f"Fix the cause, then: {again}", file=sys.stderr)
         return 1
 
 
