@@ -1,7 +1,7 @@
 name: Verify the Scrum Team course
 on:
   push:
-    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4]
+    branches: [course/reading, course/chapter-1, course/chapter-2, course/chapter-3, course/chapter-4, course/chapter-5]
     paths: ['course/**', '.github/workflows/course-checks.yml']
   workflow_dispatch:
 permissions:
@@ -21,7 +21,11 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/scrum-venv"
           "$RUNNER_TEMP/scrum-venv/bin/python" -m pip install --require-hashes -r requirements.txt
-      - name: Replay the published chapters offline
+      - name: Build the Docker test image
+        run: docker build -t scrum-team-sandbox sandbox
+      - name: Verify the 30.00 failure and repair in Docker
+        run: '"$RUNNER_TEMP/scrum-venv/bin/python" course/checks/replay_chapter_5.py'
+      - name: Replay the earlier chapters offline
         run: |
           mkdir "$RUNNER_TEMP/scrum-home"
           sudo unshare --net -- env -i HOME="$RUNNER_TEMP/scrum-home" PATH=/usr/bin:/bin "$RUNNER_TEMP/scrum-venv/bin/python" course/checks/replay_chapter_1.py
