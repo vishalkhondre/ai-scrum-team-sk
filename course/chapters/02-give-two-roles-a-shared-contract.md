@@ -222,6 +222,6 @@ Compare your two root files with the [worked chapter 2 checkpoint](https://githu
 
 Expect four passes and the same printed backlog. The parentheses return you to your practice folder. If you already used that recovery name, choose a new one in both commands. Keep the original paused scope run for the next chapter. If you joined here, chapter 1’s demo command can create one when you need it.
 
-**Next.** Chapter 3 will let a person approve the scope or send it back for revision.
+**Next.** [Chapter 3](03-put-a-person-in-charge-of-scope.md) lets a person approve the scope or send it back for revision.
 
 [Back to the course map](../README.md)
