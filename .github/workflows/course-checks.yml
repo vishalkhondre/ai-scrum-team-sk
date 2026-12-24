@@ -9,7 +9,7 @@ permissions:
 jobs:
   chapter:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -37,3 +37,5 @@ jobs:
           python -m pip install Markdown==3.10 playwright
           python course/site/build.py "$RUNNER_TEMP/course-site"
           CHROMIUM="$(command -v google-chrome)" python course/checks/check_reading_site.py "$RUNNER_TEMP/course-site"
+      - name: Follow both chapter 5 learner routes in Docker
+        run: python course/checks/learner_chapter_5.py "$RUNNER_TEMP/course-site"

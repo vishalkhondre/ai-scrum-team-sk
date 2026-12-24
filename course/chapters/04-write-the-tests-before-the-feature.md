@@ -154,6 +154,6 @@ The worked AC-3 test makes the request and checks the result in one line. Yours 
 
 Keep this lab folder so you can compare your tests with the ones the workflow runs later.
 
-**Next.** In chapter 5 you’ll run the tests against the developer’s first implementation and use the failing example to guide the repair.
+**Next.** In [chapter 5](05-let-a-failing-test-send-the-work-back.md) you’ll run the tests against the developer’s first implementation and use the failing example to guide the repair.
 
 [Back to the course map](../README.md)
